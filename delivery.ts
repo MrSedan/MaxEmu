@@ -1,3 +1,4 @@
+import type { Database } from 'bun:sqlite';
 import type { Change, Subscription, Update } from './protocol';
 
 type Webhook = Subscription & { secret?: string };
@@ -13,11 +14,17 @@ function integer(query: URLSearchParams, name: string, fallback: number, min: nu
   return Number(value);
 }
 
-export function createDelivery(log: (title: string, data: unknown) => void, broadcast: (change: Change) => void) {
+export function createDelivery(db: Database, log: (title: string, data: unknown) => void, broadcast: (change: Change) => void) {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS subscriptions (url TEXT PRIMARY KEY, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL);
+  `);
   const subscriptions = new Map<string, Webhook>();
-  let queue: { id: number; update: Update }[] = [];
-  let next = 1;
-  let wake: (() => void) | undefined;
+  for (const row of db.query<{ url: string; data: string }, []>('SELECT * FROM subscriptions').all()) {
+    subscriptions.set(row.url, JSON.parse(row.data));
+  }
+  const last = db.query<{ seq: number }, []>("SELECT seq FROM sqlite_sequence WHERE name = 'updates'");
+  let wake: ((type: string) => void) | undefined;
 
   function list() {
     return [...subscriptions.values()].map(({ url, time, update_types }) => ({ url, time, update_types }));
@@ -35,14 +42,18 @@ export function createDelivery(log: (title: string, data: unknown) => void, broa
       update_types.every(type => typeof type === 'string')), 'Invalid update_types');
     check(secret === undefined || (typeof secret === 'string' && /^[a-zA-Z0-9_-]{5,256}$/.test(secret)),
       'Invalid secret');
-    queue = [];
-    subscriptions.set(url, { url, time: Date.now(), update_types, secret });
+    const sub = { url, time: Date.now(), update_types, secret };
+    db.run('INSERT OR REPLACE INTO subscriptions (url, data) VALUES (?, ?)', [url, JSON.stringify(sub)]);
+    db.run('DELETE FROM updates');
+    subscriptions.set(url, sub);
     broadcast({ subscriptions: list() });
     return { success: true };
   }
 
   function unsubscribe(url: string | null) {
-    check(url && subscriptions.delete(url), 'Subscription not found', 404);
+    check(url && subscriptions.has(url), 'Subscription not found', 404);
+    db.run('DELETE FROM subscriptions WHERE url = ?', [url]);
+    subscriptions.delete(url);
     broadcast({ subscriptions: list() });
     return { success: true };
   }
@@ -77,8 +88,8 @@ export function createDelivery(log: (title: string, data: unknown) => void, broa
         }
       }
     } else {
-      queue.push({ id: next++, update });
-      wake?.();
+      db.run('INSERT INTO updates (data) VALUES (?)', [JSON.stringify(update)]);
+      wake?.(update.update_type);
     }
   }
 
@@ -90,14 +101,18 @@ export function createDelivery(log: (title: string, data: unknown) => void, broa
     const types = query.getAll('types').flatMap(value => value.split(',')).filter(Boolean);
     const marker = !query.get('marker') || query.get('marker') === 'null' ? null :
       integer(query, 'marker', 0, 0, Number.MAX_SAFE_INTEGER);
-    if (marker !== null) queue = queue.filter(item => item.id >= marker);
+    if (marker !== null) db.run('DELETE FROM updates WHERE id < ?', [marker]);
 
     function page() {
-      const matches = types.length ? queue.filter(item => types.includes(item.update.update_type)) : queue;
-      const items = marker === null ? matches.slice(-1) : matches.slice(0, limit);
+      const order = marker === null ? 'DESC' : 'ASC';
+      const items = db.query<{ id: number; data: string }, [string | null, number]>(`
+        SELECT id, data FROM updates
+        WHERE ?1 IS NULL OR json_extract(data, '$.update_type') IN (SELECT value FROM json_each(?1))
+        ORDER BY id ${order} LIMIT ?2
+      `).all(types.length ? JSON.stringify(types) : null, marker === null ? 1 : limit);
       return {
-        updates: items.map(item => item.update),
-        marker: items.length ? items[items.length - 1].id + 1 : next,
+        updates: items.map(item => JSON.parse(item.data) as Update),
+        marker: (items.at(-1)?.id ?? last.get()?.seq ?? 0) + 1,
       };
     }
 
@@ -112,9 +127,9 @@ export function createDelivery(log: (title: string, data: unknown) => void, broa
       }
       const timer = setTimeout(finish, timeout * 1000);
       signal.addEventListener('abort', finish);
-      wake = () => { if (page().updates.length) finish(); };
+      wake = type => { if (!types.length || types.includes(type)) finish(); };
     });
   }
 
-  return { poll, publish, subscribe, unsubscribe, list };
+  return { poll, publish, subscribe: db.transaction(subscribe), unsubscribe, list };
 }

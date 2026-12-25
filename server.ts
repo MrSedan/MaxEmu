@@ -1,3 +1,5 @@
+import { Database } from 'bun:sqlite';
+import { mkdirSync } from 'node:fs';
 import index from './web/index.html';
 import { createChat } from './chat';
 import { check, createDelivery } from './delivery';
@@ -23,11 +25,12 @@ async function readBody(request: Request) {
   return value as Record<string, unknown>;
 }
 
-export function createEmulator(port: number) {
+export function createEmulator(port: number, db = new Database(':memory:')) {
+  db.run('PRAGMA foreign_keys = ON');
   const clients = new Set<(change: Change) => void>();
   const events: LogEntry[] = [];
-  const delivery = createDelivery(log, broadcast);
-  const chat = createChat(delivery.publish, broadcast);
+  const delivery = createDelivery(db, log, broadcast);
+  const chat = createChat(db, delivery.publish, broadcast);
 
   function broadcast(change: Change) {
     for (const send of clients) send(change);
@@ -140,6 +143,8 @@ export function createEmulator(port: number) {
 }
 
 if (import.meta.main) {
-  const server = createEmulator(Number(Bun.env.PORT ?? 8081));
+  const directory = import.meta.dir + '/data';
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const server = createEmulator(Number(Bun.env.PORT ?? 8081), new Database(directory + '/emulator.sqlite'));
   console.log('MAX Emulator  ' + server.url);
 }
