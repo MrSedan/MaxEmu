@@ -9,7 +9,7 @@ bun install --frozen-lockfile
 bun start
 ```
 
-Open [the chat](http://127.0.0.1:8081/). Use the same origin as the API base URL. Set `PORT` to change the port. No Docker or database is required. Tested with Bun 1.4.5.
+Open [the chat](http://127.0.0.1:8081/). Use the same origin as the API base URL. Set `PORT` to change the port. Bun includes SQLite, so you need no separate database service or Docker. Tested with Bun 1.4.5.
 
 Use the test token `local` if a client requires a token. The Bot API accepts requests with or without the `Authorization` header. The Mini App signature always uses `local`. **Keep this server on loopback. Never use a production token or trust test signatures in production.**
 
@@ -37,7 +37,13 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 | Мария | 102 | 1002 |
 | Иван | 103 | 1003 |
 
-Profiles have separate dialog histories. The selected user applies to this tab. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
+Profiles have separate dialog histories. Each tab keeps its own selection. New sessions start with the last saved user. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
+
+## Local data
+
+`bun start` creates `data/emulator.sqlite` in the project directory. SQLite stores messages, start events, pending callbacks, polling updates and markers, webhook subscriptions, the selected user and the Mini App URL. Edits and deletions survive a restart. The event log and scheduled webhook retries stay in memory.
+
+The database contains chat content and unencrypted webhook secrets. Git ignores `data/` and SQLite files. Keep the directory private. To back up the emulator, stop it and copy the entire `data/` directory. Run one server per database.
 
 ## Receiving updates
 
@@ -77,7 +83,7 @@ curl -s -X DELETE -G http://127.0.0.1:8081/subscriptions \
 3. If you already load [MAX Bridge](https://dev.max.ru/docs/webapps/bridge), put the development script immediately after it. The [official script](https://st.max.ru/js/max-web-app.js) filters incoming frame messages by origin. The local script forwards Back presses from this emulator. Remove the development script from production.
 4. Choose **Мини-приложение** in the chat header. Enter your local URL and optional `start_param`. Click **Открыть**. Switch users and reopen to test another identity.
 
-The browser remembers one Mini App URL for the local bot. An [open_app button](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard) opens that URL with its `payload` as `start_param`. The emulator does not resolve other bots from `web_app` or `contact_id`.
+The emulator saves one Mini App URL for the local bot when you launch the app. An [open_app button](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard) opens that URL with its `payload` as `start_param`. The emulator does not resolve other bots from `web_app` or `contact_id`.
 
 ```sh
 curl -s 'http://127.0.0.1:8081/messages?user_id=102' \
@@ -91,5 +97,5 @@ The local script supplies `window.WebApp.initData`, `initDataUnsafe`, `platform`
 
 - [GET /me](https://dev.max.ru/docs-api/methods/GET/me) returns the test bot. [POST /messages](https://dev.max.ru/docs-api/methods/POST/messages) accepts either a known `user_id` or `chat_id`, text up to 4000 characters and one inline keyboard. Buttons support `link`, `callback`, and `open_app`.
 - Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
-- Restarting clears chats, the event log, pending updates and subscriptions. This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).
+- This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).
 - Run `bun test` and `bun run check`. The tests use isolated loopback ports and need no MAX credentials.

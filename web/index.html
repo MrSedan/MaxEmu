@@ -125,7 +125,7 @@
       <h3>Webhook</h3>
       <p>Остановите опрос. Нажмите «Webhook» и укажите локальный URL обработчика. Можно также вызвать <code>POST /subscriptions</code>.</p>
       <p>Нажмите «Старт» для события <code>bot_started</code>. Команду <code>/start</code> можно отправить через меню в поле ввода.</p>
-      <p>Эмулятор не отвечает сам. Отправьте ответ через <code id="target"></code>. Перезапуск сервера очистит чат и подписки.</p>
+      <p>Эмулятор не отвечает сам. Отправьте ответ через <code id="target"></code>. Чаты и настройки сохраняются в SQLite.</p>
     </div>
     <div id="app-settings">
       <h2>Мини-приложение</h2>
@@ -134,7 +134,7 @@
         <label>Параметр запуска <small>start_param</small><input id="payload" placeholder="Необязательно"></label>
         <p>Для локальной разработки подключите этот скрипт перед кодом приложения. Если используете MAX Bridge, добавьте его сразу после MAX Bridge.</p>
         <pre id="bridge-tag"></pre>
-        <p>Данные подписаны тестовым токеном <code>local</code>. Адрес сохранится в браузере для кнопок <code>open_app</code>.</p>
+        <p>Данные подписаны тестовым токеном <code>local</code>. Эмулятор сохранит адрес для кнопок <code>open_app</code>.</p>
         <button class="primary">Открыть</button>
       </form>
     </div>

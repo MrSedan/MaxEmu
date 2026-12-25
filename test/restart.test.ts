@@ -49,6 +49,22 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
   return (await res.json()) as T;
 }
 
+async function initialView(): Promise<View> {
+  const stream = await request('/ui/events');
+  const reader = stream.body!.getReader();
+  const { value } = await reader.read();
+  await reader.cancel();
+  return JSON.parse(new TextDecoder().decode(value).slice('data: '.length));
+}
+
+test('new sessions restore the Mini App URL and the last selected user', async () => {
+  const app_url = 'http://127.0.0.1:5173/shop?test=1';
+  await api('/ui/settings?user_id=102', 'POST', { app_url });
+  await api('/ui/settings?user_id=103', 'POST', {});
+  await restart();
+  expect((await initialView()).settings).toEqual({ user_id: 103, app_url });
+});
+
 test('webhook subscriptions survive restart without exposing secrets', async () => {
   const received = Promise.withResolvers<{ headers: Headers; body: unknown }>();
   const hook = Bun.serve({
@@ -100,11 +116,7 @@ test('all dialogs retain starts, messages, edits, deletions and sequence numbers
 
   expect(await api('/messages/' + message.body.mid)).toEqual(message);
   expect((await request('/messages/' + deleted.body.mid)).status).toBe(404);
-  const stream = await request('/ui/events');
-  const reader = stream.body!.getReader();
-  const { value } = await reader.read();
-  await reader.cancel();
-  const view: View = JSON.parse(new TextDecoder().decode(value).slice('data: '.length));
+  const view = await initialView();
   expect(view.items).toMatchObject([
     { chat_id: 1002, started: expect.any(Number) }, message,
     { recipient: { chat_id: 1002 }, body: { mid: reply.body.mid, text: 'After' } },

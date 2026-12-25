@@ -35,5 +35,10 @@ export type Update = { timestamp: number; user_locale: string } & (
 export type Subscription = { url: string; time: number; update_types: string[] | null };
 export type LogEntry = { title: string; time: number; data: unknown };
 export type ChatItem = Message | { started: number; chat_id: number };
-export type View = { items: ChatItem[]; events: LogEntry[]; subscriptions: Subscription[] };
+export type View = {
+  items: ChatItem[];
+  events: LogEntry[];
+  subscriptions: Subscription[];
+  settings: { user_id: number | null; app_url: string | null };
+};
 export type Change = Partial<View> & { notification?: string; chatId?: number; event?: LogEntry };

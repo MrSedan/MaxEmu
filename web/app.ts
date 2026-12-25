@@ -128,6 +128,8 @@ for (const { user } of profiles) {
 }
 selector.onchange = () => {
   profile = profiles[selector.selectedIndex];
+  sessionStorage.setItem('user-id', selector.value);
+  void send('/ui/settings', {});
   text.value = '';
   text.style.height = 'auto';
   renderChat();
@@ -144,6 +146,13 @@ stream.onerror = () => {
 };
 stream.onmessage = event => {
   const change: Change = JSON.parse(event.data);
+  if (change.settings) {
+    const userId = Number(sessionStorage.getItem('user-id') ?? change.settings.user_id);
+    profile = profiles.find(p => p.user.user_id === userId) ?? profiles[0];
+    selector.value = String(profile.user.user_id);
+    sessionStorage.setItem('user-id', selector.value);
+    appUrl.value = change.settings.app_url ?? localStorage.getItem('mini-url') ?? '';
+  }
   if (change.items) {
     items = change.items;
     renderChat();
@@ -233,7 +242,6 @@ frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-po
 const appUrl = el('app-url') as HTMLInputElement;
 const payload = el('payload') as HTMLInputElement;
 let confirmClose = false;
-appUrl.value = localStorage.getItem('mini-url') ?? '';
 el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
 el('app-config').onclick = () => {
   payload.value = '';
@@ -256,7 +264,8 @@ async function openApp(start: string) {
     const response = await fetch('/ui/launch?' + params);
     if (!response.ok) throw new Error('Ошибка запуска');
     url.hash = new URLSearchParams(await response.json() as Record<string, string>).toString();
-    localStorage.setItem('mini-url', appUrl.value);
+    if (!await send('/ui/settings', { app_url: appUrl.value })) return;
+    localStorage.removeItem('mini-url');
     dialog.close();
     confirmClose = false;
     el('back').hidden = true;

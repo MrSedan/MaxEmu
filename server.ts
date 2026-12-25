@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import index from './web/index.html';
 import { createChat } from './chat';
 import { check, createDelivery } from './delivery';
-import { bot, profiles, type Change, type LogEntry } from './protocol';
+import { bot, profiles, type Change, type LogEntry, type View } from './protocol';
 import { launchParams } from './launch';
 
 const bridge = await Bun.build({
@@ -26,7 +26,12 @@ async function readBody(request: Request) {
 }
 
 export function createEmulator(port: number, db = new Database(':memory:')) {
-  db.run('PRAGMA foreign_keys = ON');
+  db.run(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id = 1), user_id INTEGER, app_url TEXT);
+    INSERT OR IGNORE INTO settings (id) VALUES (1);
+  `);
+  const settings = db.query<View['settings'], []>('SELECT user_id, app_url FROM settings');
   const clients = new Set<(change: Change) => void>();
   const events: LogEntry[] = [];
   const delivery = createDelivery(db, log, broadcast);
@@ -49,7 +54,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
       start(controller) {
         send = change => controller.enqueue('data: ' + JSON.stringify(change) + '\n\n');
         clients.add(send);
-        send({ items: chat.items, subscriptions: delivery.list(), events });
+        send({ items: chat.items, subscriptions: delivery.list(), events, settings: settings.get()! });
       },
       cancel() { clients.delete(send); },
     });
@@ -76,6 +81,13 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         break;
       case 'GET /ui/launch':
         return launchParams(profile(query), query.get('startapp'));
+      case 'POST /ui/settings': {
+        const { app_url } = await readBody(request);
+        check(app_url === undefined || (typeof app_url === 'string' && URL.canParse(app_url)), 'Invalid app_url');
+        db.run('UPDATE settings SET user_id = ?, app_url = COALESCE(?, app_url)',
+          [profile(query).user.user_id, app_url ?? null]);
+        break;
+      }
       case 'DELETE /ui/events':
         events.length = 0;
         broadcast({ events });
