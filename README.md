@@ -2,6 +2,8 @@
 
 Run a local subset of the MAX Bot API with Bun and TypeScript. The browser acts as the user. Your own bot or an HTTP request supplies every bot reply. The emulator does not connect to MAX.
 
+**Developing a bot?** Give the [standalone integration guide](docs/bot-development.md) to the agent building the bot. It covers update delivery, role checks, callbacks, Mini Apps and acceptance tests.
+
 ## Start
 
 ```sh
