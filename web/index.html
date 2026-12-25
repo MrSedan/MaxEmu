@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAX Emulator</title>
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.ts"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.8Q6 2 8.5 3.5L21 11q1.6 1 0 2L8.5 20.5Q6 22 6 19Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="hook" viewBox="0 0 24 24"><path d="M8.8 7.6a4 4 0 1 1 6.9-.9M9 7l-4 8M9 17a4 4 0 1 1-5-5m5 5h9m-3-3a4 4 0 1 1 .5 6M16 12l-4-7"/></symbol>
+    <symbol id="poll" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <h1><img src="./mark.svg" alt="" width="38" height="38">MAX Emulator</h1>
+      <span id="status" role="status">Подключение…</span>
+      <button id="help" class="outline">
+        <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        Как подключить
+      </button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="panel chat">
+      <div class="chat-bar">
+        <div class="avatar">
+          <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="5"/><path d="M12 7V3h-2M3 13H1m20 0h2M9 12v2m6-2v2"/></svg>
+        </div>
+        <div><h2>Тестовый бот</h2>
+          <button id="chat-id" title="Скопировать ID чата">
+            ID чата <code id="id"></code><svg><use href="#copy"/></svg>
+          </button>
+        </div>
+        <button class="plain" id="app-config" title="Мини-приложение" aria-label="Мини-приложение">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 3v7M14 6.5h7"/></svg>
+          <span>Мини-приложение</span>
+        </button>
+        <label class="profile">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 7 0 0 1 16 0"/></svg>
+          <select id="user" aria-label="Пользователь"></select>
+          <svg><use href="#arrow"/></svg>
+        </label>
+      </div>
+      <div class="history" id="history">
+        <div id="welcome">
+          <img src="./robot.svg" alt="" width="240" height="180">
+          <h2>Начните диалог</h2>
+          <p>Напишите сообщение или нажмите «Старт»</p>
+          <button id="start" class="primary" title="Отправить bot_started"><svg><use href="#play"/></svg>Старт</button>
+        </div>
+        <div id="messages" role="log" aria-label="Сообщения"></div>
+      </div>
+      <form id="composer">
+        <div class="field">
+          <textarea id="text" rows="1" maxlength="4000" placeholder="Напишите сообщение…" aria-label="Сообщение"></textarea>
+          <button type="button" class="plain" id="commands" title="Команды" aria-label="Команды" popovertarget="menu">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M14 7l-4 10"/></svg>
+          </button>
+        </div>
+        <div popover id="menu">
+          <button type="button" data-action="start">Старт <code>bot_started</code></button>
+          <button type="button" data-action="command">/start <code>message_created</code></button>
+        </div>
+        <button class="primary" id="send" aria-label="Отправить">
+          <svg viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3"/></svg>
+        </button>
+      </form>
+    </section>
+    <aside>
+      <section class="panel config">
+        <h2>
+          <svg viewBox="0 0 24 24"><path d="m10 13 4-4m-5 2-1-1 6-6a4.25 4.25 0 1 1 6 6l-4 4m-1-1 1 1-6 6a4.25 4.25 0 1 1-6-6l4-4"/></svg>
+          Подключение
+        </h2>
+        <div class="modes">
+          <button id="polling" aria-pressed="true"><svg><use href="#poll"/></svg>Long Polling</button>
+          <button id="webhook" aria-pressed="false"><svg><use href="#hook"/></svg>Webhook</button>
+        </div>
+        <div class="value">
+          <span>Base URL</span>
+          <button id="base" title="Скопировать адрес"><code></code><svg><use href="#copy"/></svg></button>
+        </div>
+        <div class="value">
+          <span id="token-label">Токен</span>
+          <button id="token" title="Скопировать токен"><code>local</code><svg><use href="#copy"/></svg></button>
+        </div>
+      </section>
+      <section class="panel journal">
+        <div class="journal-bar">
+          <h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Журнал событий</h2>
+          <span id="count">0</span>
+          <button class="plain" id="clear" title="Очистить журнал" aria-label="Очистить журнал" disabled>
+            <svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m4 0-.9 13q-.1 2-2 2H8q-2 0-2-2L5 6m5 4v7m4-7v7"/></svg>
+          </button>
+        </div>
+        <div id="empty">
+          <svg viewBox="0 0 88 70" fill="none">
+            <path d="M10 19h8m-4-4v8m59 21h7m-3.5-3.5v7M62 7h6m-3-3v6" stroke="#b3bbf8"/>
+            <rect x="18" y="23" width="42" height="31" rx="6" transform="rotate(-12 39 38)" fill="#ecefff" stroke="#cdd4ff"/>
+            <rect x="27" y="18" width="42" height="32" rx="6" fill="#f6f7ff" stroke="#9eabf6"/>
+            <path d="m37 28 6 6-6 6m11 0h10" stroke="#8995e3" stroke-width="2.8"/>
+          </svg>
+          <h3>Событий пока нет</h3>
+          <p>Здесь появятся обновления чата<br>и запросы к API</p>
+        </div>
+        <div id="events"></div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="dialog">
+    <button class="plain" id="close" aria-label="Закрыть"><svg><use href="#x"/></svg></button>
+    <div id="guide">
+      <h2>Как подключить бота</h2>
+      <p>Укажите адрес эмулятора в настройках API вашего бота. Если библиотека требует токен, используйте <code>local</code>.</p>
+      <pre id="snippet"></pre>
+      <h3>Long Polling</h3>
+      <p>Запустите опрос <code>GET /updates</code> в своём приложении. Передавайте полученный <code>marker</code> в следующем запросе.</p>
+      <h3>Webhook</h3>
+      <p>Остановите опрос. Нажмите «Webhook» и укажите локальный URL обработчика. Можно также вызвать <code>POST /subscriptions</code>.</p>
+      <p>Нажмите «Старт» для события <code>bot_started</code>. Команду <code>/start</code> можно отправить через меню в поле ввода.</p>
+      <p>Эмулятор не отвечает сам. Отправьте ответ через <code id="target"></code>. Перезапуск сервера очистит чат и подписки.</p>
+    </div>
+    <div id="app-settings">
+      <h2>Мини-приложение</h2>
+      <form id="launch">
+        <label>Локальный URL<input id="app-url" required type="url" placeholder="http://127.0.0.1:5173"></label>
+        <label>Параметр запуска <small>start_param</small><input id="payload" placeholder="Необязательно"></label>
+        <p>Для локальной разработки подключите этот скрипт перед кодом приложения. Если используете MAX Bridge, добавьте его сразу после MAX Bridge.</p>
+        <pre id="bridge-tag"></pre>
+        <p>Данные подписаны тестовым токеном <code>local</code>. Адрес сохранится в браузере для кнопок <code>open_app</code>.</p>
+        <button class="primary">Открыть</button>
+      </form>
+    </div>
+    <div id="settings">
+      <h2>Webhook</h2>
+      <div id="subscriptions"></div>
+      <form id="subscribe">
+        <label>URL обработчика<input id="url" type="url" required placeholder="http://127.0.0.1:3000/webhook"></label>
+        <label>Секрет <small>необязательно</small><input type="password" id="secret" placeholder="От 5 до 256 символов" pattern="[a-zA-Z0-9_\-]{5,256}" autocomplete="off"></label>
+        <p>Можно использовать только локальные адреса. Остановите Long Polling перед подключением. При переключении очередь опроса очистится.</p>
+        <button class="primary">Подключить</button>
+      </form>
+    </div>
+    <div id="disconnect">
+      <h2>Включить Long Polling?</h2>
+      <p>Все текущие подписки Webhook будут удалены. Запустите опрос на стороне бота после переключения.</p>
+      <button id="confirm" class="primary">Переключить</button>
+    </div>
+    <div id="details">
+      <h2 id="event-title"></h2>
+      <pre id="json"></pre>
+      <button class="outline" id="copy-json"><svg><use href="#copy"/></svg>Скопировать JSON</button>
+    </div>
+    <p role="alert" id="error"></p>
+  </dialog>
+  <dialog id="mini">
+    <div class="mini-bar">
+      <button id="back" class="plain" aria-label="Назад" hidden><svg><use href="#arrow"/></svg></button>
+      <strong id="mini-title"></strong>
+      <button id="exit" class="plain" aria-label="Закрыть приложение"><svg><use href="#x"/></svg></button>
+    </div>
+  </dialog>
+  <output id="toast" role="status" hidden></output>
+</body>
+</html>

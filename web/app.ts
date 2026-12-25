@@ -1,0 +1,293 @@
+import { profiles, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
+
+const el = (id: string) => document.getElementById(id)!;
+const dialog = el('dialog') as HTMLDialogElement;
+const text = el('text') as HTMLTextAreaElement;
+const composer = el('composer') as HTMLFormElement;
+const menu = el('menu');
+const notify = el('toast');
+const selector = el('user') as HTMLSelectElement;
+let profile = profiles[0];
+let items: ChatItem[] = [];
+let toastTimer: number;
+
+function toast(message: string) {
+  notify.textContent = message;
+  notify.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { notify.hidden = true; }, 2600);
+}
+
+function show(id: string) {
+  for (const section of dialog.querySelectorAll(':scope > div')) {
+    (section as HTMLElement).hidden = section.id !== id;
+  }
+  el('error').textContent = '';
+  dialog.showModal();
+}
+
+async function send(path: string, data?: unknown) {
+  try {
+    const url = new URL(path, location.origin);
+    if (path.startsWith('/ui/')) url.searchParams.set('user_id', String(profile.user.user_id));
+    const response = await fetch(url, {
+      method: data === undefined ? 'DELETE' : 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error((await response.json() as { message: string }).message);
+    return true;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Ошибка запроса';
+    if (dialog.open) el('error').textContent = message;
+    else toast(message);
+    return false;
+  }
+}
+
+function time(timestamp: number, seconds = false) {
+  const node = document.createElement('time');
+  node.textContent = new Date(timestamp).toTimeString().slice(0, seconds ? 8 : 5);
+  return node;
+}
+
+function renderItem(item: ChatItem) {
+  const bubble = document.createElement('div');
+  if ('started' in item) {
+    bubble.className = 'notice';
+    bubble.textContent = 'Отправлено событие bot_started';
+    return bubble;
+  }
+  bubble.className = item.sender.is_bot ? 'bubble' : 'bubble mine';
+  bubble.append(item.body.text ?? '', time(item.timestamp));
+  for (const row of item.body.attachments[0]?.payload.buttons ?? []) {
+    const buttons = document.createElement('div');
+    buttons.className = 'buttons';
+    for (const button of row) {
+      if (button.type === 'link') {
+        const link = document.createElement('a');
+        link.href = button.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = button.text;
+        buttons.append(link);
+      } else {
+        const action = document.createElement('button');
+        action.textContent = button.text;
+        action.onclick = () => {
+          if (button.type === 'open_app') openApp(button.payload ?? '');
+          else send('/ui/callback?message_id=' + item.body.mid, { payload: button.payload });
+        };
+        buttons.append(action);
+      }
+    }
+    bubble.append(buttons);
+  }
+  return bubble;
+}
+
+function renderEvent(entry: LogEntry) {
+  const button = document.createElement('button');
+  button.className = entry.title.includes(' ') ? 'entry api' : 'entry';
+  button.innerHTML = '<code></code><svg><use href="#arrow"/></svg>';
+  button.querySelector('code')!.textContent = entry.title;
+  button.firstElementChild!.after(time(entry.time, true));
+  button.onclick = () => {
+    el('event-title').textContent = entry.title;
+    el('json').textContent = JSON.stringify(entry.data, null, 2);
+    show('details');
+  };
+  return button;
+}
+
+let subscriptions: Subscription[] = [];
+function configure(list: Subscription[]) {
+  subscriptions = list;
+  el('polling').ariaPressed = String(!list.length);
+  el('webhook').ariaPressed = String(!!list.length);
+  el('subscriptions').replaceChildren(...list.map(({ url }) => {
+    const remove = document.createElement('button');
+    remove.textContent = 'Отключить ' + url;
+    remove.onclick = () => send('/subscriptions?url=' + encodeURIComponent(url));
+    return remove;
+  }));
+}
+
+function renderChat() {
+  const history = items.filter(item =>
+    ('started' in item ? item.chat_id : item.recipient.chat_id) === profile.chatId);
+  el('welcome').hidden = history.length > 0;
+  el('messages').replaceChildren(...history.map(renderItem));
+  el('history').scrollTop = el('history').scrollHeight;
+  el('id').textContent = String(profile.chatId);
+  el('target').textContent = 'POST /messages?chat_id=' + profile.chatId;
+}
+
+for (const { user } of profiles) {
+  selector.add(new Option(user.first_name + ' · ' + user.user_id, String(user.user_id)));
+}
+selector.onchange = () => {
+  profile = profiles[selector.selectedIndex];
+  text.value = '';
+  text.style.height = 'auto';
+  renderChat();
+};
+
+const stream = new EventSource('/ui/events');
+stream.onopen = () => {
+  el('status').textContent = 'Сервер запущен';
+  el('status').classList.add('online');
+};
+stream.onerror = () => {
+  el('status').textContent = 'Нет связи';
+  el('status').classList.remove('online');
+};
+stream.onmessage = event => {
+  const change: Change = JSON.parse(event.data);
+  if (change.items) {
+    items = change.items;
+    renderChat();
+  }
+  if (change.subscriptions) configure(change.subscriptions);
+  if (change.notification && change.chatId === profile.chatId) toast(change.notification);
+  const events = el('events');
+  if (change.events) events.replaceChildren(...change.events.map(renderEvent));
+  if (change.event) events.prepend(renderEvent(change.event));
+  if (events.childElementCount > 100) events.lastElementChild!.remove();
+  el('count').textContent = String(events.childElementCount);
+  el('empty').hidden = !!events.childElementCount;
+  (el('clear') as HTMLButtonElement).disabled = !events.childElementCount;
+};
+
+el('clear').onclick = () => send('/ui/events');
+el('start').onclick = () => send('/ui/start', {});
+el('commands').onclick = () => {
+  const box = el('commands').getBoundingClientRect();
+  menu.style.inset = 'auto ' + (innerWidth - box.right) + 'px ' + (innerHeight - box.top + 10) + 'px auto';
+};
+menu.querySelector('[data-action=start]')!.addEventListener('click', () => {
+  menu.hidePopover();
+  el('start').click();
+});
+menu.querySelector('[data-action=command]')!.addEventListener('click', () => {
+  menu.hidePopover();
+  send('/ui/messages', { text: '/start' });
+});
+text.oninput = () => {
+  text.style.height = 'auto';
+  text.style.height = text.scrollHeight + 'px';
+};
+text.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    composer.requestSubmit();
+  }
+};
+composer.onsubmit = async event => {
+  event.preventDefault();
+  const value = text.value;
+  if (value.trim() && await send('/ui/messages', { text: value }) && value === text.value) {
+    text.value = '';
+    text.style.height = 'auto';
+  }
+  text.focus();
+};
+
+el('base').querySelector('code')!.textContent = location.origin;
+el('snippet').textContent = 'Base URL  ' + location.origin + '\nToken     local';
+for (const [id, source] of [['chat-id', 'id'], ['base', 'base'], ['token', 'token'], ['copy-json', 'json']]) {
+  el(id).onclick = async () => {
+    await navigator.clipboard.writeText(el(source).textContent!.trim());
+    if (dialog.open) dialog.close();
+    toast('Скопировано');
+  };
+}
+
+el('help').onclick = () => show('guide');
+el('close').onclick = () => dialog.close();
+el('webhook').onclick = () => show('settings');
+el('polling').onclick = () => {
+  if (subscriptions.length) show('disconnect');
+  else toast('Long Polling доступен через GET /updates');
+};
+el('confirm').onclick = async () => {
+  for (const { url } of subscriptions) {
+    if (!await send('/subscriptions?url=' + encodeURIComponent(url))) return;
+  }
+  dialog.close();
+};
+el('subscribe').onsubmit = async event => {
+  event.preventDefault();
+  const url = el('url') as HTMLInputElement;
+  const secret = el('secret') as HTMLInputElement;
+  if (await send('/subscriptions', { url: url.value, secret: secret.value || undefined })) {
+    secret.value = '';
+    dialog.close();
+  }
+};
+
+const mini = el('mini') as HTMLDialogElement;
+const frame = document.createElement('iframe');
+frame.title = 'Мини-приложение';
+frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups');
+const appUrl = el('app-url') as HTMLInputElement;
+const payload = el('payload') as HTMLInputElement;
+let confirmClose = false;
+appUrl.value = localStorage.getItem('mini-url') ?? '';
+el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
+el('app-config').onclick = () => {
+  payload.value = '';
+  show('app-settings');
+};
+
+async function openApp(start: string) {
+  if (!appUrl.value) {
+    payload.value = start;
+    show('app-settings');
+    return;
+  }
+  try {
+    const url = new URL(appUrl.value);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+      !['http:', 'https:'].includes(url.protocol) || url.origin === location.origin) {
+      throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
+    }
+    const params = new URLSearchParams({ user_id: String(profile.user.user_id), startapp: start });
+    const response = await fetch('/ui/launch?' + params);
+    if (!response.ok) throw new Error('Ошибка запуска');
+    url.hash = new URLSearchParams(await response.json() as Record<string, string>).toString();
+    localStorage.setItem('mini-url', appUrl.value);
+    dialog.close();
+    confirmClose = false;
+    el('back').hidden = true;
+    el('mini-title').textContent = 'Мини-приложение · ' + profile.user.first_name;
+    frame.src = url.href;
+    mini.append(frame);
+    mini.showModal();
+  } catch (error) {
+    if (!dialog.open) show('app-settings');
+    el('error').textContent = String(error);
+  }
+}
+
+el('launch').onsubmit = event => {
+  event.preventDefault();
+  openApp(payload.value);
+};
+el('back').onclick = () => frame.contentWindow?.postMessage('WebAppBackButtonPressed', new URL(frame.src).origin);
+mini.onclose = () => frame.remove();
+mini.oncancel = event => {
+  if (confirmClose && !confirm('Закрыть мини-приложение?')) event.preventDefault();
+};
+el('exit').onclick = () => mini.requestClose();
+window.addEventListener('message', event => {
+  if (!mini.open || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
+  let action;
+  try { action = JSON.parse(event.data); } catch { return; }
+  switch (action?.type) {
+    case 'WebAppReady': frame.focus(); break;
+    case 'WebAppSetupBackButton': el('back').hidden = !action.isVisible; break;
+    case 'WebAppSetupClosingBehavior': confirmClose = !!action.needConfirmation; break;
+    case 'WebAppClose': mini.close(); break;
+  }
+});

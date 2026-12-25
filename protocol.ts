@@ -1,0 +1,39 @@
+export const profiles = [
+  { chatId: 1001, user: { user_id: 101, first_name: 'Алексей', is_bot: false } },
+  { chatId: 1002, user: { user_id: 102, first_name: 'Мария', is_bot: false } },
+  { chatId: 1003, user: { user_id: 103, first_name: 'Иван', is_bot: false } },
+];
+export type Profile = typeof profiles[number];
+type User = Profile['user'];
+export const bot = { user_id: 9001, first_name: 'Тестовый бот', name: 'Тестовый бот', username: 'local_bot', is_bot: true };
+
+export type Button = { text: string } & (
+  { type: 'callback'; payload: string } | { type: 'link'; url: string } |
+  { type: 'open_app'; payload?: string; web_app?: string; contact_id?: number }
+);
+
+export type Message = {
+  sender: User & { last_activity_time: number };
+  recipient: { chat_id: number; chat_type: 'dialog'; user_id: number };
+  timestamp: number;
+  body: {
+    mid: string;
+    seq: number;
+    text: string | null;
+    attachments: { type: 'inline_keyboard'; payload: { buttons: Button[][] } }[];
+  };
+};
+
+export type Update = { timestamp: number; user_locale: string } & (
+  { update_type: 'message_created'; message: Message } |
+  { update_type: 'bot_started'; chat_id: number; user: User } |
+  { update_type: 'message_callback'; message: Message; callback: {
+    callback_id: string; timestamp: number; payload: string; user: User;
+  } }
+);
+
+export type Subscription = { url: string; time: number; update_types: string[] | null };
+export type LogEntry = { title: string; time: number; data: unknown };
+export type ChatItem = Message | { started: number; chat_id: number };
+export type View = { items: ChatItem[]; events: LogEntry[]; subscriptions: Subscription[] };
+export type Change = Partial<View> & { notification?: string; chatId?: number; event?: LogEntry };

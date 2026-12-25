@@ -1,0 +1,95 @@
+# MAX Emulator
+
+Run a local subset of the MAX Bot API with Bun and TypeScript. The browser acts as the user. Your own bot or an HTTP request supplies every bot reply. The emulator does not connect to MAX.
+
+## Start
+
+```sh
+bun install --frozen-lockfile
+bun start
+```
+
+Open [the chat](http://127.0.0.1:8081/). Use the same origin as the API base URL. Set `PORT` to change the port. No Docker or database is required. Tested with Bun 1.4.5.
+
+Use the test token `local` if a client requires a token. The Bot API accepts requests with or without the `Authorization` header. The Mini App signature always uses `local`. **Keep this server on loopback. Never use a production token or trust test signatures in production.**
+
+For [the official TypeScript client](https://github.com/max-messenger/max-bot-api-client-ts), pass this configuration as the second constructor argument in your existing application. Use `local` as the first argument.
+
+```ts
+{ clientOptions: { baseUrl: 'http://127.0.0.1:8081' } }
+```
+
+## Try a conversation
+
+1. Select a user in the chat header. Click **Старт** to send `bot_started`. Type a message to send `message_created`. The slash menu also sends the literal command `/start`.
+2. Click a row in **Журнал событий** to inspect the JSON. The log shows up to 100 recent events and API results across all profiles.
+3. Without a bot, run these requests to read the pending events and send a reply to Алексей.
+
+```sh
+curl -s 'http://127.0.0.1:8081/updates?marker=0&timeout=0'
+curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
+  -H 'Content-Type: application/json' -d '{"text":"Hello from the API"}'
+```
+
+| Profile | `user_id` | `chat_id` |
+| --- | ---: | ---: |
+| Алексей | 101 | 1001 |
+| Мария | 102 | 1002 |
+| Иван | 103 | 1003 |
+
+Profiles have separate dialog histories. The selected user applies to this tab. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
+
+## Receiving updates
+
+**Long polling** is available until the first webhook subscription. Call [GET /updates](https://dev.max.ru/docs-api/methods/GET/updates) with the previous response's `marker`. This acknowledges earlier updates. A missing or null marker returns only the latest matching event. Start with `marker=0` over HTTP to request all pending events. In local tests, `@maxhub/max-bot-api-client-ts@1.1.0` omitted numeric zero values for `marker` and `timeout`. The first local event has marker `1`.
+
+- `limit` accepts 1–1000 and defaults to 100.
+- `timeout` accepts 0–90 seconds and defaults to 30.
+- `types` accepts comma-separated or repeated values. Supported events are `bot_started`, `message_created`, and `message_callback`.
+
+**Webhook** requires a running local handler on another port. Stop any waiting poll. Choose **Webhook** in the UI or use [POST /subscriptions](https://dev.max.ru/docs-api/methods/POST/subscriptions).
+
+```sh
+curl -s http://127.0.0.1:8081/subscriptions \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"http://127.0.0.1:3000/hook","secret":"local_secret","update_types":["message_created","bot_started","message_callback"]}'
+```
+
+Each matching event arrives as a JSON POST. If set, the secret is in `X-Max-Bot-Api-Secret`. The handler must return HTTP 200 within 30 seconds. The emulator retries failed deliveries up to 10 times, starting at 60 seconds and multiplying the delay by 2.5. Removing or replacing the subscription stops future retries.
+
+The emulator allows HTTP and HTTPS on loopback and does not follow redirects. Registering a webhook clears pending polling events. Concurrent polls and mixed modes return 405. Choose **Long Polling** to remove all subscriptions or remove a single URL.
+
+```sh
+curl -s http://127.0.0.1:8081/subscriptions
+curl -s -X DELETE -G http://127.0.0.1:8081/subscriptions \
+  --data-urlencode 'url=http://127.0.0.1:3000/hook'
+```
+
+## Mini Apps
+
+1. Run your own Mini App on a different local port. It must allow embedding by the emulator. The launch parameters use the URL fragment. Use a URL without a hash route.
+2. In your development HTML, load this script before the application code. Use the same hostname and port as the chat.
+
+```html
+<script src="http://127.0.0.1:8081/max-web-app.js"></script>
+```
+
+3. If you already load [MAX Bridge](https://dev.max.ru/docs/webapps/bridge), put the development script immediately after it. The [official script](https://st.max.ru/js/max-web-app.js) filters incoming frame messages by origin. The local script forwards Back presses from this emulator. Remove the development script from production.
+4. Choose **Мини-приложение** in the chat header. Enter your local URL and optional `start_param`. Click **Открыть**. Switch users and reopen to test another identity.
+
+The browser remembers one Mini App URL for the local bot. An [open_app button](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard) opens that URL with its `payload` as `start_param`. The emulator does not resolve other bots from `web_app` or `contact_id`.
+
+```sh
+curl -s 'http://127.0.0.1:8081/messages?user_id=102' \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Order","attachments":[{"type":"inline_keyboard","payload":{"buttons":[[{"type":"open_app","text":"Open","web_app":"local_bot","payload":"order_42"}]]}}]}'
+```
+
+The local script supplies `window.WebApp.initData`, `initDataUnsafe`, `platform`, `version`, `ready()`, `close()`, closing confirmation, and `BackButton` with `show()`, `hide()`, `isVisible`, `onClick()`, and `offClick()`. Verify the original `initData` string on your development backend using `local` and the [MAX validation procedure](https://dev.max.ru/docs/webapps/validation).
+
+## Scope and checks
+
+- [GET /me](https://dev.max.ru/docs-api/methods/GET/me) returns the test bot. [POST /messages](https://dev.max.ru/docs-api/methods/POST/messages) accepts either a known `user_id` or `chat_id`, text up to 4000 characters and one inline keyboard. Buttons support `link`, `callback`, and `open_app`.
+- Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
+- Restarting clears chats, the event log, pending updates and subscriptions. This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).
+- Run `bun test` and `bun run check`. The tests use isolated loopback ports and need no MAX credentials.
