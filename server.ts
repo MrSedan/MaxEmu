@@ -112,6 +112,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         chat.answer(query.get('callback_id'), await readBody(request));
         break;
       default:
+        if (route.startsWith('GET /chats/')) return chat.dialog(route.slice('GET /chats/'.length));
         if (route.startsWith('GET /messages/')) return chat.get(route.slice('GET /messages/'.length));
         check(false, 'Unknown endpoint', 404);
     }

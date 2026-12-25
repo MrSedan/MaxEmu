@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { check } from './delivery';
-import { bot, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
+import { bot, profiles, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
 
 function content({ text = null, attachments = [] }: Record<string, unknown>) {
   check(text === null || (typeof text === 'string' && text.length <= 4000), 'Invalid message text');
@@ -63,6 +63,18 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     return { message };
   }
 
+  function dialog(id: string) {
+    const profile = profiles.find(({ chatId }) => String(chatId) === id);
+    check(profile, 'Chat not found', 404);
+    const last = items.findLast(item =>
+      ('started' in item ? item.chat_id : item.recipient.chat_id) === profile.chatId);
+    return {
+      chat_id: profile.chatId, type: 'dialog', status: 'active', title: null, icon: null, description: null,
+      participants_count: 2, is_public: false, dialog_with_user: profile.user,
+      last_event_time: last && 'started' in last ? last.started : last?.timestamp ?? 0,
+    };
+  }
+
   function get(mid: string | null) {
     const item = items.find(item => 'body' in item && item.body.mid === mid);
     check(item && 'body' in item, 'Message not found', 404);
@@ -116,7 +128,7 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   }
 
   return {
-    items, get, edit, remove,
+    items, dialog, get, edit, remove,
     start: db.transaction(start), send: db.transaction(send),
     click: db.transaction(click), answer: db.transaction(answer),
   };

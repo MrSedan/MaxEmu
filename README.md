@@ -21,6 +21,15 @@ For [the official TypeScript client](https://github.com/max-messenger/max-bot-ap
 { clientOptions: { baseUrl: 'http://127.0.0.1:8081' } }
 ```
 
+For [Python maxapi](https://github.com/love-apples/maxapi) (tested with 1.2.5), set the API URL before starting the dispatcher. The default `auto_requests=True` loads `event.chat` for all three update types.
+
+```python
+from maxapi import Bot
+
+bot = Bot(token="local")
+bot.set_api_url("http://127.0.0.1:8081")
+```
+
 ## Try a conversation
 
 1. Select a user in the chat header. Click **Старт** to send `bot_started`. Type a message to send `message_created`. The slash menu also sends the literal command `/start`.
@@ -97,6 +106,7 @@ The local script supplies `window.WebApp.initData`, `initDataUnsafe`, `platform`
 
 ## Scope and checks
 
+- [GET /chats/{chat_id}](https://dev.max.ru/docs-api/methods/GET/chats/-chatId-/) returns the private dialog and its `dialog_with_user` profile. The emulator uses the latest stored start or message timestamp for `last_event_time`, or `0` for an empty dialog. Unknown chat IDs return 404.
 - [GET /me](https://dev.max.ru/docs-api/methods/GET/me) returns the test bot. [POST /messages](https://dev.max.ru/docs-api/methods/POST/messages) accepts either a known `user_id` or `chat_id`, text up to 4000 characters and one inline keyboard. Buttons support `link`, `callback`, and `open_app`.
 - Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
 - This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).

@@ -38,6 +38,25 @@ test('user, chat and bot IDs match in both directions, bot replies do not loop',
   expect(updates[0]).toMatchObject({ update_type: 'message_created', message });
 });
 
+test('chat lookup returns the private dialog for the requested chat ID', async () => {
+  expect(await api('/chats/1002')).toMatchObject({
+    chat_id: 1002, type: 'dialog', status: 'active', title: null, icon: null, description: null,
+    participants_count: 2, is_public: false, last_event_time: 0,
+    dialog_with_user: { user_id: 102, first_name: 'Мария', is_bot: false },
+  });
+  expect((await request('/chats/102')).status).toBe(404);
+  expect((await request('/chats/1002/members')).status).toBe(404);
+});
+
+test('last_event_time follows starts and messages in the requested dialog only', async () => {
+  await api('/ui/start?user_id=101', 'POST', {});
+  const { updates } = await api<{ updates: Update[] }>('/updates?timeout=0');
+  const { message } = await api<{ message: Message }>('/messages?chat_id=1003', 'POST', { text: 'Hi' });
+  expect(await api('/chats/1001')).toMatchObject({ last_event_time: updates[0].timestamp });
+  expect(await api('/chats/1003')).toMatchObject({ last_event_time: message.timestamp });
+  expect(await api('/chats/1002')).toMatchObject({ last_event_time: 0 });
+});
+
 test('inline callback and answer, message edits and deletion', async () => {
   const button = { type: 'callback', text: 'Next', payload: 'page-2' };
   const { message } = await api<{ message: Message }>('/messages?chat_id=1001', 'POST', {
