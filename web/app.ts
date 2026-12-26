@@ -243,6 +243,7 @@ const appUrl = el('app-url') as HTMLInputElement;
 const payload = el('payload') as HTMLInputElement;
 let confirmClose = false;
 el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
+el('open-app').onclick = () => openApp('');
 el('app-config').onclick = () => {
   payload.value = '';
   show('app-settings');

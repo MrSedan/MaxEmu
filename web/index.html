@@ -59,7 +59,11 @@
       </div>
       <form id="composer">
         <div class="field">
-          <textarea id="text" rows="1" maxlength="4000" placeholder="Напишите сообщение…" aria-label="Сообщение"></textarea>
+          <button type="button" class="primary" id="open-app" title="Открыть мини-приложение" aria-label="Открыть мини-приложение">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            <span>Открыть</span>
+          </button>
+          <textarea id="text" rows="1" maxlength="4000" placeholder="Сообщение…" aria-label="Сообщение"></textarea>
           <button type="button" class="plain" id="commands" title="Команды" aria-label="Команды" popovertarget="menu">
             <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M14 7l-4 10"/></svg>
           </button>
