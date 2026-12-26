@@ -10,6 +10,7 @@
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.8Q6 2 8.5 3.5L21 11q1.6 1 0 2L8.5 20.5Q6 22 6 19Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
@@ -60,7 +61,7 @@
       <form id="composer">
         <div class="field">
           <button type="button" class="primary" id="open-app" title="Открыть мини-приложение" aria-label="Открыть мини-приложение">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            <svg><use href="#apps"/></svg>
             <span>Открыть</span>
           </button>
           <textarea id="text" rows="1" maxlength="4000" placeholder="Сообщение…" aria-label="Сообщение"></textarea>

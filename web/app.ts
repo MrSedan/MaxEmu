@@ -74,10 +74,13 @@ function renderItem(item: ChatItem) {
       } else {
         const action = document.createElement('button');
         action.textContent = button.text;
-        action.onclick = () => {
-          if (button.type === 'open_app') openApp(button.payload ?? '');
-          else send('/ui/callback?message_id=' + item.body.mid, { payload: button.payload });
-        };
+        if (button.type === 'open_app') {
+          action.className = 'open-app';
+          action.insertAdjacentHTML('beforeend', '<svg aria-hidden="true"><use href="#apps"/></svg>');
+          action.onclick = () => openApp(button.payload ?? '');
+        } else {
+          action.onclick = () => send('/ui/callback?message_id=' + item.body.mid, { payload: button.payload });
+        }
         buttons.append(action);
       }
     }
