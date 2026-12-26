@@ -120,7 +120,7 @@ aside { gap: 20px }
 .journal-bar { gap: 9px; padding: 16px 19px 16px 23px; border-bottom: 1px solid var(--line) }
 #count { font-size: 12px; line-height: 21px; border-radius: 8px; min-width: 22px; padding: 0 6px; text-align: center; color: var(--accent); font-weight: 600; background: #f0eeff }
 #clear { margin-left: auto }
-#clear:disabled { color: #a4abc1 }
+#clear:disabled, #clear-chat:disabled { color: #a4abc1 }
 #empty { padding: 8px 0 22px }
 #empty svg { width: 85px; height: 67px; stroke: none; margin-bottom: 8px }
 #empty h3 { color: #424a66 }
@@ -147,7 +147,7 @@ input { width: 100%; border: 1px solid #d9deef; border-radius: 10px; padding: 10
 #error { color: #b02c42 }
 #error:empty { display: none }
 #toast { position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%); background: #222744; color: white; font-size: 14px; padding: 11px 17px; border-radius: 12px; text-align: center; overflow-wrap: anywhere; box-shadow: 0 3px 14px #19144228 }
-@media (max-width: 1050px) {
+@media (max-width: 1150px) {
   #app-config span { display: none }
 }
 @media (max-width: 920px) {
@@ -182,8 +182,11 @@ input { width: 100%; border: 1px solid #d9deef; border-radius: 10px; padding: 10
   .journal { flex: none; max-height: 480px }
   #empty { padding: 45px 0 }
 }
-@media (max-width: 380px) {
+@media (max-width: 420px), (min-width: 761px) and (max-width: 850px) {
   .avatar { display: none }
+  .chat-bar { gap: 6px; padding: 12px 8px }
+}
+@media (max-width: 380px) {
   #status { font-size: 0 }
   .modes button { font-size: 13px }
   .value code { font-size: 12px }

@@ -125,6 +125,27 @@ test('all dialogs retain starts, messages, edits, deletions and sequence numbers
   expect(next.message.body.seq).toBe(deleted.body.seq + 1);
 });
 
+test('clearing a chat removes only its history and preserves pending updates', async () => {
+  await api('/ui/start?user_id=102', 'POST', {});
+  const { message } = await api<{ message: Message }>('/ui/messages?user_id=101', 'POST', { text: 'Keep' });
+  await api('/ui/messages?user_id=102', 'POST', { text: 'Clear' });
+  const { message: reply } = await api<{ message: Message }>('/messages?chat_id=1002', 'POST', { text: 'Reply' });
+  const { events } = await initialView();
+
+  await api('/ui/messages?user_id=102', 'DELETE');
+  expect(await initialView()).toMatchObject({ items: [message], events });
+  expect(await api('/chats/1002')).toMatchObject({ last_event_time: 0 });
+  expect((await request('/messages/' + reply.body.mid)).status).toBe(404);
+  await restart();
+
+  expect((await initialView()).items).toEqual([message]);
+  expect(await api('/updates?timeout=0&marker=0')).toMatchObject({
+    updates: [{ update_type: 'bot_started' }, { message }, { message: { body: { text: 'Clear' } } }],
+  });
+  const next = await api<{ message: Message }>('/ui/messages?user_id=102', 'POST', { text: 'Next' });
+  expect(next.message.body.seq).toBe(reply.body.seq + 1);
+});
+
 test('polling resumes with pending callbacks and never replays acknowledged events', async () => {
   const { message } = await api<{ message: Message }>('/messages?chat_id=1001', 'POST', {
     text: 'Menu', attachments: [{ type: 'inline_keyboard', payload: { buttons: [

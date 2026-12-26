@@ -34,7 +34,8 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     INSERT INTO message_sequence SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM message_sequence);
   `);
   const rows = db.query<{ data: string }, []>('SELECT data FROM chat_items ORDER BY id');
-  const items: ChatItem[] = rows.all().map(row => JSON.parse(row.data));
+  const loadItems = (): ChatItem[] => rows.all().map(row => JSON.parse(row.data));
+  let items = loadItems();
   const next = db.query<{ seq: number }, []>('UPDATE message_sequence SET seq = seq + 1 RETURNING seq');
 
   function append(item: ChatItem) {
@@ -101,6 +102,13 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     broadcast({ items });
   }
 
+  function clear({ chatId }: Profile) {
+    db.run(`DELETE FROM chat_items
+      WHERE COALESCE(json_extract(data, '$.chat_id'), json_extract(data, '$.recipient.chat_id')) = ?`, [chatId]);
+    items = loadItems();
+    broadcast({ items });
+  }
+
   function click({ chatId, user }: Profile, mid: string | null, payload: unknown) {
     const message = get(mid);
     check(message.recipient.chat_id === chatId, 'Button belongs to another chat', 403);
@@ -128,7 +136,8 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   }
 
   return {
-    items, dialog, get, edit, remove,
+    get items() { return items; },
+    dialog, get, edit, remove, clear,
     start: db.transaction(start), send: db.transaction(send),
     click: db.transaction(click), answer: db.transaction(answer),
   };

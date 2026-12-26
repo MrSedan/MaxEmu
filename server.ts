@@ -96,6 +96,10 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         const { text } = await readBody(request);
         return chat.send(profile(query), false, { text });
       }
+      case 'DELETE /ui/messages':
+        check(query.has('user_id') && !query.has('chat_id'), 'Specify user_id');
+        chat.clear(profile(query));
+        break;
       case 'POST /ui/callback':
         chat.click(profile(query), mid, (await readBody(request)).payload);
         break;

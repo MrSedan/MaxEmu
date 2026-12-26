@@ -120,6 +120,7 @@ function renderChat() {
   const history = items.filter(item =>
     ('started' in item ? item.chat_id : item.recipient.chat_id) === profile.chatId);
   el('welcome').hidden = history.length > 0;
+  (el('clear-chat') as HTMLButtonElement).disabled = !history.length;
   el('messages').replaceChildren(...history.map(renderItem));
   el('history').scrollTop = el('history').scrollHeight;
   el('id').textContent = String(profile.chatId);
@@ -172,6 +173,13 @@ stream.onmessage = event => {
 };
 
 el('clear').onclick = () => send('/ui/events');
+el('clear-chat').onclick = () => {
+  el('clear-user').textContent = selector.selectedOptions[0].text;
+  show('clear-history');
+};
+el('confirm-clear').onclick = async () => {
+  if (await send('/ui/messages')) dialog.close();
+};
 el('start').onclick = () => send('/ui/start', {});
 el('commands').onclick = () => {
   const box = el('commands').getBoundingClientRect();

@@ -50,6 +50,8 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 
 Profiles have separate dialog histories. Each tab keeps its own selection. New sessions start with the last saved user. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
 
+Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages and start events. Other chats, the event log and pending bot updates are unaffected.
+
 ## Local data
 
 `bun start` creates `data/emulator.sqlite` in the project directory. SQLite stores messages, start events, pending callbacks, polling updates and markers, webhook subscriptions, the selected user and the Mini App URL. Edits and deletions survive a restart. The event log and scheduled webhook retries stay in memory.
