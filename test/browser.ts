@@ -60,6 +60,10 @@ async function answerDialog(action: Locator, answer?: string) {
 
 async function warnings() {
   await page.locator('#storage', { hasText: 'В памяти' }).waitFor();
+  await page.setViewportSize({ width: 320, height: 568 });
+  assert.ok(await page.locator('#clear-chat').evaluate(el =>
+    el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right));
+  assert.ok(await page.locator('#base code').evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.locator('#start').click();
   await page.locator('#clear-chat').click();
   assert.match(await page.locator('#clear-history').innerText(), /черновики бота/i);
@@ -77,6 +81,7 @@ async function warnings() {
   await page.locator('#disconnect').waitFor();
   await page.locator('#confirm').click();
   await page.locator('#polling[aria-pressed=true]').waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
 }
 
 async function reading() {

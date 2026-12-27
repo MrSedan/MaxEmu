@@ -1,7 +1,7 @@
 :root {
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #1b2038; background: #f5f6fb;
-  --accent: #6051ed; --muted: #707994; --line: #e5e8f1;
+  --accent: #5949df; --muted: #59617b; --line: #e5e8f1;
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, p { margin: 0 }
@@ -34,7 +34,7 @@ header { background: white; border-bottom: 1px solid var(--line) }
 .plain { height: 34px; min-width: 34px; border-radius: 8px; color: var(--muted) }
 .primary {
   color: white; padding: 0 24px; min-height: 44px; border-radius: 13px;
-  background: linear-gradient(115deg,#6662fa,#6249e9);
+  background: linear-gradient(115deg,#625cf1,#6249e9);
   font-weight: 600; box-shadow: 0 3px 7px #4432c51c;
 }
 .primary:hover { background: #513fea; box-shadow: 0 4px 12px #5039d935 }
@@ -70,7 +70,7 @@ iframe { display: block; border: 0; width: 100%; height: min(680px, 80dvh) }
 #welcome { padding-bottom: 12px }
 #welcome img { height: clamp(126px, 20vh, 180px); width: auto; margin-bottom: 10px }
 #welcome h2 { font-size: 25px; letter-spacing: -.035em }
-#welcome p { margin: 5px 0 22px; color: #626b8a }
+#welcome p { margin: 5px 0 22px; color: var(--muted) }
 #start { min-width: 135px; font-size: 16px }
 #start svg { width: 17px }
 #messages { display: flex; flex-direction: column; gap: 12px; margin-top: auto }
@@ -80,7 +80,7 @@ iframe { display: block; border: 0; width: 100%; height: min(680px, 80dvh) }
 .mine { background: #6558ee; color: white; align-self: flex-end; border-radius: 16px 16px 4px 16px }
 time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
 .bubble time { float: right; margin: 7px 0 -3px 13px }
-.mine time { color: #e5e5ff }
+.mine time { color: #f6f7ff }
 .buttons { display: flex; gap: 5px; clear: both; padding-top: 7px }
 .buttons > * { flex: 1; color: var(--accent); padding: 8px; background: #f1efff; border-radius: 8px; font-size: 14px; text-align: center; text-decoration: none }
 .buttons > *:hover { background: #e6e5ff }
@@ -96,7 +96,7 @@ time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums 
   #open-app span { display: none }
 }
 textarea { min-width: 0; width: 100%; line-height: 23px; padding: 0; resize: none; outline: none; max-height: 115px }
-textarea::placeholder, input::placeholder { color: #878fa9 }
+textarea::placeholder, input::placeholder { color: var(--muted) }
 #commands svg { width: 23px; height: 23px }
 #send { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50% }
 #send svg { width: 23px; height: 23px; margin-right: 2px }
@@ -107,7 +107,7 @@ textarea::placeholder, input::placeholder { color: #878fa9 }
 aside { gap: 20px }
 .config { padding: 22px 23px }
 .modes { display: flex; padding: 4px; border-radius: 13px; background: #f2f3f9; margin: 18px 0 15px }
-.modes button { flex: 1; gap: 7px; color: #67708c; height: 36px; border-radius: 10px; font-size: 14px; font-weight: 550 }
+.modes button { flex: 1; gap: 7px; color: var(--muted); height: 36px; border-radius: 10px; font-size: 14px; font-weight: 550 }
 .modes button[aria-pressed=true] { color: var(--accent); background: white; box-shadow: 0 1px 5px #27396219 }
 .modes button:hover { color: var(--accent) }
 .modes svg { width: 17px; height: 17px; stroke-width: 2 }
@@ -190,6 +190,11 @@ input { width: 100%; border: 1px solid #d9deef; border-radius: 10px; padding: 10
 }
 @media (max-width: 380px) {
   #status { font-size: 0 }
+  .chat-bar { gap: 4px; padding-inline: 6px }
+  .chat-bar h2 { font-size: 15px }
+  #clear-chat { min-width: 28px }
   .modes button { font-size: 13px }
+  .value, .value button { gap: 6px }
+  .value > span { white-space: nowrap }
   .value code { font-size: 12px }
 }
