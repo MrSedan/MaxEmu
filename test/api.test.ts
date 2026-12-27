@@ -57,6 +57,32 @@ test('last_event_time follows starts and messages in the requested dialog only',
   expect(await api('/chats/1002')).toMatchObject({ last_event_time: 0 });
 });
 
+test('bot_stopped identifies the selected user for polling and webhook delivery', async () => {
+  await api('/ui/start?user_id=102', 'POST', {});
+  await api('/ui/stop?user_id=102', 'POST', {});
+  const { updates } = await api<{ updates: Update[] }>('/updates?marker=0&types=bot_stopped&timeout=0');
+  expect(updates).toMatchObject([{ update_type: 'bot_stopped', user: { user_id: 102 }, chat_id: 1002 }]);
+  expect(await api('/chats/1002')).toMatchObject({ last_event_time: updates[0].timestamp });
+  const received = Promise.withResolvers<unknown>();
+  const hook = Bun.serve({
+    hostname: '127.0.0.1', port: 0,
+    async fetch(request) {
+      received.resolve(await request.json());
+      return new Response('OK');
+    },
+  });
+  try {
+    await api('/subscriptions', 'POST', { url: hook.url.href, update_types: ['bot_stopped'] });
+    await api('/ui/start?user_id=103', 'POST', {});
+    await api('/ui/stop?user_id=103', 'POST', {});
+    expect(await received.promise).toMatchObject({
+      update_type: 'bot_stopped', user: { user_id: 103 }, chat_id: 1003,
+    });
+  } finally {
+    await hook.stop(true);
+  }
+});
+
 test('inline callback and answer, message edits and deletion', async () => {
   const button = { type: 'callback', text: 'Next', payload: 'page-2' };
   const { message } = await api<{ message: Message }>('/messages?chat_id=1001', 'POST', {

@@ -34,7 +34,7 @@ export type Message = {
 
 export type Update = { timestamp: number; user_locale: string } & (
   { update_type: 'message_created'; message: Message } |
-  { update_type: 'bot_started'; chat_id: number; user: User } |
+  { update_type: 'bot_started' | 'bot_stopped'; chat_id: number; user: User } |
   { update_type: 'message_callback'; message: Message; callback: {
     callback_id: string; timestamp: number; payload: string; user: User;
   } }
@@ -42,7 +42,11 @@ export type Update = { timestamp: number; user_locale: string } & (
 
 export type Subscription = { url: string; time: number; update_types: string[] | null };
 export type LogEntry = { title: string; time: number; data: unknown };
-export type ChatItem = Message | { started: number; chat_id: number };
+export type ChatItem = Message | { started: number; chat_id: number } | { stopped: number; chat_id: number };
+export function itemTime(item: ChatItem) {
+  return 'body' in item ? item.timestamp : 'started' in item ? item.started : item.stopped;
+}
+
 export const historyLimit = 100;
 export type View = {
   isolated: boolean;

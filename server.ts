@@ -82,6 +82,10 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
       case 'POST /ui/start':
         chat.start(profile(query));
         break;
+      case 'POST /ui/stop':
+        check(query.has('user_id') && !query.has('chat_id'), 'Specify user_id');
+        chat.stop(profile(query));
+        break;
       case 'GET /ui/launch':
         return launchParams(profile(query), query.get('startapp'));
       case 'POST /ui/settings': {

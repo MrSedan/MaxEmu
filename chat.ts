@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite';
 import { check } from './delivery';
-import { bot, profiles, historyLimit, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
+import { bot, profiles, historyLimit, itemTime, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
 
 const dialogId = "COALESCE(json_extract(data, '$.chat_id'), json_extract(data, '$.recipient.chat_id'))";
 
@@ -52,10 +52,11 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     broadcast({ append: item });
   }
 
-  function start({ chatId, user }: Profile) {
+  function botEvent({ chatId, user }: Profile, update_type: 'bot_started' | 'bot_stopped') {
     const timestamp = Date.now();
-    append({ started: timestamp, chat_id: chatId });
-    publish({ update_type: 'bot_started', timestamp, chat_id: chatId, user, user_locale: 'ru' });
+    append(update_type === 'bot_started'
+      ? { started: timestamp, chat_id: chatId } : { stopped: timestamp, chat_id: chatId });
+    publish({ update_type, timestamp, chat_id: chatId, user, user_locale: 'ru' });
   }
 
   function send({ chatId, user }: Profile, fromBot: boolean, data: Record<string, unknown>) {
@@ -79,7 +80,7 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     return {
       chat_id: profile.chatId, type: 'dialog', status: 'active', title: null, icon: null, description: null,
       participants_count: 2, is_public: false, dialog_with_user: profile.user,
-      last_event_time: last && 'started' in last ? last.started : last?.timestamp ?? 0,
+      last_event_time: last ? itemTime(last) : 0,
     };
   }
 
@@ -143,7 +144,8 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   return {
     get items() { return snapshot(); },
     dialog, get, edit, remove, clear,
-    start: db.transaction(start), send: db.transaction(send),
-    click: db.transaction(click), answer: db.transaction(answer),
+    start: db.transaction((profile: Profile) => botEvent(profile, 'bot_started')),
+    stop: db.transaction((profile: Profile) => botEvent(profile, 'bot_stopped')),
+    send: db.transaction(send), click: db.transaction(click), answer: db.transaction(answer),
   };
 }

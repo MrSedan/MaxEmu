@@ -1,4 +1,4 @@
-import { profiles, historyLimit, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
+import { profiles, historyLimit, itemTime, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
 const dialog = el('dialog') as HTMLDialogElement;
@@ -54,10 +54,10 @@ function time(timestamp: number, seconds = false) {
 
 function renderItem(item: ChatItem) {
   const bubble = document.createElement('div');
-  bubble.dataset.key = 'started' in item ? String(item.started) : item.body.mid;
-  if ('started' in item) {
+  bubble.dataset.key = 'body' in item ? item.body.mid : String(itemTime(item));
+  if (!('body' in item)) {
     bubble.className = 'notice';
-    bubble.textContent = 'Отправлено событие bot_started';
+    bubble.textContent = 'Отправлено событие ' + ('started' in item ? 'bot_started' : 'bot_stopped');
     return bubble;
   }
   bubble.className = item.sender.is_bot ? 'bubble' : 'bubble mine';
@@ -122,7 +122,7 @@ function configure(list: Subscription[]) {
 }
 
 function chatId(item: ChatItem) {
-  return 'started' in item ? item.chat_id : item.recipient.chat_id;
+  return 'body' in item ? item.recipient.chat_id : item.chat_id;
 }
 
 function renderChat(change?: Change) {
@@ -228,6 +228,10 @@ el('commands').onclick = () => {
 menu.querySelector('[data-action=start]')!.addEventListener('click', () => {
   menu.hidePopover();
   el('start').click();
+});
+menu.querySelector('[data-action=stop]')!.addEventListener('click', () => {
+  menu.hidePopover();
+  send('/ui/stop', {});
 });
 menu.querySelector('[data-action=command]')!.addEventListener('click', () => {
   menu.hidePopover();

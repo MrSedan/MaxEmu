@@ -55,7 +55,7 @@ Start your HTTP handler on a different local port. Configure it with the same te
 ```sh
 curl -fsS -H "Authorization: $MAX_BOT_TOKEN" -H 'Content-Type: application/json' \
   "$MAX_API_BASE_URL/subscriptions" \
-  -d '{"url":"http://127.0.0.1:3000/hook","secret":"local_secret","update_types":["bot_started","message_created","message_callback"]}'
+  -d '{"url":"http://127.0.0.1:3000/hook","secret":"local_secret","update_types":["bot_started","bot_stopped","message_created","message_callback"]}'
 ```
 
 Check for `{"success":true}`. Each POST to your handler contains one update directly. Verify `X-Max-Bot-Api-Secret` before processing. Return HTTP 200 within 30 seconds once the event is safely accepted. Retries can repeat a delivery. Deduplicate message actions by `message.body.mid` and button actions by `callback.callback_id`.
@@ -74,6 +74,7 @@ Read the actor and reply destination from each event. The selected browser profi
 | Browser action | `update_type` | Acting user ID | Reply chat ID | Input |
 | --- | --- | --- | --- | --- |
 | Click **Старт** | `bot_started` | `user.user_id` | `chat_id` | Start event |
+| Click **Стоп** in the slash menu | `bot_stopped` | `user.user_id` | `chat_id` | Stop event |
 | Type text or send `/start` | `message_created` | `message.sender.user_id` | `message.recipient.chat_id` | `message.body.text` |
 | Click a callback button | `message_callback` | `callback.user.user_id` | `message.recipient.chat_id` | `callback.payload` |
 
@@ -132,7 +133,7 @@ Replace placeholders with URL-encoded values. An answer can also include a `mess
 - Restart the bot. Check that polling resumes or the webhook still works. With `bun start`, the emulator retains chats, pending updates, subscriptions and settings in SQLite. Clearing the event log leaves the queue intact.
 - Report the run commands, tested scenarios, results and remaining gaps. Keep live credentials and webhook secrets out of the report.
 
-For automated tests, simulate a user with `POST /ui/start?user_id=102` and body `{}`, or `POST /ui/messages?user_id=102` and body `{"text":"/start"}`. Keep `/ui/*` calls in the test harness. The bot itself uses the MAX API.
+For automated tests, use `POST /ui/start?user_id=102` or `POST /ui/stop?user_id=102` with body `{}`. For a command, use `POST /ui/messages?user_id=102` and body `{"text":"/start"}`. Keep `/ui/*` calls in the test harness. The bot itself uses the MAX API.
 
 ## Before production
 

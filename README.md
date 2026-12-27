@@ -23,7 +23,7 @@ For [the official TypeScript client](https://github.com/max-messenger/max-bot-ap
 { clientOptions: { baseUrl: 'http://127.0.0.1:8081' } }
 ```
 
-For [Python maxapi](https://github.com/love-apples/maxapi) (tested with 1.2.5), set the API URL before starting the dispatcher. The default `auto_requests=True` loads `event.chat` for all three update types.
+For [Python maxapi](https://github.com/love-apples/maxapi) (tested with 1.2.5), set the API URL before starting the dispatcher. The default `auto_requests=True` loads `event.chat` for `bot_started`, `message_created` and `message_callback`.
 
 ```python
 from maxapi import Bot
@@ -34,7 +34,7 @@ bot.set_api_url("http://127.0.0.1:8081")
 
 ## Try a conversation
 
-1. Select a user in the chat header. Click **Старт** to send `bot_started`. Type a message to send `message_created`. The slash menu also sends the literal command `/start`.
+1. Select a user in the chat header. Click **Старт** to send `bot_started`. Type a message to send `message_created`. The slash menu also offers the literal command `/start` and **Стоп** to send `bot_stopped`.
 2. Click a row in **Журнал событий** to inspect the JSON. The log shows up to 100 recent events and API results across all profiles.
 3. Without a bot, run these requests to read the pending events and send a reply to Алексей.
 
@@ -54,11 +54,11 @@ Each tab keeps its own profile selection. New sessions start with the last saved
 
 The chat shows the last 100 items per dialog. Older messages stay in SQLite and remain available by ID. `GET /ui/events` sends a snapshot on every connection, then `append`, `edit`, `remove` and `clear` changes. Removing a visible item can bring an earlier one back into view. Tabs reading older messages keep their place while the item remains visible. Scroll to the bottom to follow new replies.
 
-Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages, start events and callback IDs. Other chats, the event log, pending updates and the bot's own drafts are unaffected. The bot can still receive queued updates about the deleted messages.
+Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages, start and stop events and callback IDs. Other chats, the event log, pending updates and the bot's own drafts are unaffected. The bot can still receive queued updates about the deleted messages.
 
 ## Local data
 
-`bun start` creates `data/emulator.sqlite` in the project directory. SQLite stores messages, start events, pending callbacks, polling updates and markers, webhook subscriptions, the selected user and the Mini App URL. Edits and deletions survive a restart. The event log and scheduled webhook retries stay in memory.
+`bun start` creates `data/emulator.sqlite` in the project directory. SQLite stores messages, start and stop events, pending callbacks, polling updates and markers, webhook subscriptions, the selected user and the Mini App URL. Edits and deletions survive a restart. The event log and scheduled webhook retries stay in memory.
 
 The database contains chat content and unencrypted webhook secrets. Git ignores `data/` and SQLite files. Keep the directory private. To back up the emulator, stop it and copy the entire `data/` directory. Run one server per database.
 
@@ -68,14 +68,14 @@ The database contains chat content and unencrypted webhook secrets. Git ignores 
 
 - `limit` accepts 1–1000 and defaults to 100.
 - `timeout` accepts 0–90 seconds and defaults to 30.
-- `types` accepts comma-separated or repeated values. Supported events are `bot_started`, `message_created`, and `message_callback`.
+- `types` accepts comma-separated or repeated values. Supported events are `bot_started`, `bot_stopped`, `message_created`, and `message_callback`.
 
 **Webhook** requires a running local handler on another port. Stop any waiting poll. Choose **Webhook** in the UI or use [POST /subscriptions](https://dev.max.ru/docs-api/methods/POST/subscriptions).
 
 ```sh
 curl -s http://127.0.0.1:8081/subscriptions \
   -H 'Content-Type: application/json' \
-  -d '{"url":"http://127.0.0.1:3000/hook","secret":"local_secret","update_types":["message_created","bot_started","message_callback"]}'
+  -d '{"url":"http://127.0.0.1:3000/hook","secret":"local_secret","update_types":["message_created","bot_started","bot_stopped","message_callback"]}'
 ```
 
 Each matching event arrives as a JSON POST. If set, the secret is in `X-Max-Bot-Api-Secret`. The handler must return HTTP 200 within 30 seconds. The emulator retries failed deliveries up to 10 times, starting at 60 seconds and multiplying the delay by 2.5. Removing or replacing the subscription stops future retries.
@@ -119,7 +119,7 @@ Use the real chat frame for these checks.
 
 ## Scope and checks
 
-- [GET /chats/{chat_id}](https://dev.max.ru/docs-api/methods/GET/chats/-chatId-/) returns the private dialog and its `dialog_with_user` profile. The emulator uses the latest stored start or message timestamp for `last_event_time`, or `0` for an empty dialog. Unknown chat IDs return 404.
+- [GET /chats/{chat_id}](https://dev.max.ru/docs-api/methods/GET/chats/-chatId-/) returns the private dialog and its `dialog_with_user` profile. The emulator uses the latest stored start, stop or message timestamp for `last_event_time`, or `0` for an empty dialog. Unknown chat IDs return 404.
 - [GET /me](https://dev.max.ru/docs-api/methods/GET/me) returns the test bot. [POST /messages](https://dev.max.ru/docs-api/methods/POST/messages) accepts either a known `user_id` or `chat_id`, text up to 4000 characters and one inline keyboard. Buttons support `link`, `callback`, and `open_app`.
 - Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
 - This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).

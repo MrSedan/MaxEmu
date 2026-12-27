@@ -76,6 +76,7 @@
         <div popover id="menu">
           <button type="button" data-action="start">Старт <code>bot_started</code></button>
           <button type="button" data-action="command">/start <code>message_created</code></button>
+          <button type="button" data-action="stop">Стоп <code>bot_stopped</code></button>
         </div>
         <button class="primary" id="send" aria-label="Отправить">
           <svg viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3"/></svg>
@@ -134,7 +135,7 @@
       <p>Запустите опрос <code>GET /updates</code> в своём приложении. Передавайте полученный <code>marker</code> в следующем запросе.</p>
       <h3>Webhook</h3>
       <p>Остановите опрос. Нажмите «Webhook» и укажите локальный URL обработчика. При подключении через интерфейс или <code>POST /subscriptions</code> очередь опроса очистится.</p>
-      <p>Нажмите «Старт» для события <code>bot_started</code>. Команду <code>/start</code> можно отправить через меню в поле ввода.</p>
+      <p>Нажмите «Старт» для события <code>bot_started</code>. В меню поля ввода можно отправить команду <code>/start</code> или выбрать «Стоп» для события <code>bot_stopped</code>.</p>
       <p>Эмулятор не отвечает сам. Отправьте ответ через <code id="target"></code>.</p>
       <h3>Тестовые данные</h3>
       <p>Профиль выбирается в каждой вкладке отдельно. Все вкладки видят последние 100 записей каждого чата и общий журнал. Используйте только вымышленные данные.</p>

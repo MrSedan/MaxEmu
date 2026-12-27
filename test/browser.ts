@@ -223,6 +223,9 @@ try {
   await reading();
   await sharedUrl();
   await miniApp();
+  await page.locator('#commands').click();
+  await page.locator('[data-action=stop]').click();
+  await page.locator('#messages .notice', { hasText: 'bot_stopped' }).waitFor();
 } finally {
   await browser.close();
   await app.stop(true);
