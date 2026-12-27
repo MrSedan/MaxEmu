@@ -54,7 +54,10 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
       start(controller) {
         send = change => controller.enqueue('data: ' + JSON.stringify(change) + '\n\n');
         clients.add(send);
-        send({ items: chat.items, subscriptions: delivery.list(), events, settings: settings.get()! });
+        send({
+          isolated: db.filename === ':memory:', items: chat.items,
+          subscriptions: delivery.list(), events, settings: settings.get()!,
+        });
       },
       cancel() { clients.delete(send); },
     });
@@ -160,8 +163,13 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
 }
 
 if (import.meta.main) {
-  const directory = import.meta.dir + '/data';
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const server = createEmulator(Number(Bun.env.PORT ?? 8081), new Database(directory + '/emulator.sqlite'));
-  console.log('MAX Emulator  ' + server.url);
+  if (Bun.argv.includes('--isolated')) {
+    const server = createEmulator(Number(Bun.env.PORT ?? 0));
+    console.log('MAX Emulator (in memory)  ' + server.url);
+  } else {
+    const directory = import.meta.dir + '/data';
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const server = createEmulator(Number(Bun.env.PORT ?? 8081), new Database(directory + '/emulator.sqlite'));
+    console.log('MAX Emulator  ' + server.url);
+  }
 }

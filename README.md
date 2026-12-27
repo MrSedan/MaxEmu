@@ -13,6 +13,8 @@ bun start
 
 Open [the chat](http://127.0.0.1:8081/). Use the same origin as the API base URL. Set `PORT` to change the port. Bun includes SQLite, so you need no separate database service or Docker. Tested with Bun 1.4.5.
 
+For a clean run, use `bun run isolated`. It prints a free loopback URL unless you set `PORT`. Point the bot, browser and development bridge at that URL. This mode keeps the emulator in memory and never opens `data/emulator.sqlite`. Use a separate store for the bot and any application data.
+
 Use the test token `local` if a client requires a token. The Bot API accepts requests with or without the `Authorization` header. The Mini App signature always uses `local`. **Keep this server on loopback. Never use a production token or trust test signatures in production.**
 
 For [the official TypeScript client](https://github.com/max-messenger/max-bot-api-client-ts), pass this configuration as the second constructor argument in your existing application. Use `local` as the first argument.
@@ -50,7 +52,7 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 
 Profiles have separate dialog histories. Each tab keeps its own selection. New sessions start with the last saved user. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
 
-Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages and start events. Other chats, the event log and pending bot updates are unaffected.
+Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages, start events and callback IDs. Other chats, the event log, pending updates and the bot's own drafts are unaffected. The bot can still receive queued updates about the deleted messages.
 
 ## Local data
 
@@ -76,7 +78,7 @@ curl -s http://127.0.0.1:8081/subscriptions \
 
 Each matching event arrives as a JSON POST. If set, the secret is in `X-Max-Bot-Api-Secret`. The handler must return HTTP 200 within 30 seconds. The emulator retries failed deliveries up to 10 times, starting at 60 seconds and multiplying the delay by 2.5. Removing or replacing the subscription stops future retries.
 
-The emulator allows HTTP and HTTPS on loopback and does not follow redirects. Registering a webhook clears pending polling events. Concurrent polls and mixed modes return 405. Choose **Long Polling** to remove all subscriptions or remove a single URL.
+The emulator allows HTTP and HTTPS on loopback and does not follow redirects. **Registering a webhook clears pending polling events.** The UI asks for confirmation. API registration switches immediately. The event log shows the number of discarded updates. Concurrent polls and mixed modes return 405. Choose **Long Polling** to remove all subscriptions or remove a single URL. Removing the last one enables polling for new updates only.
 
 ```sh
 curl -s http://127.0.0.1:8081/subscriptions
@@ -113,3 +115,4 @@ The local script supplies `window.WebApp.initData`, `initDataUnsafe`, `platform`
 - Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
 - This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).
 - Run `bun test` and `bun run check`. The tests use isolated loopback ports and need no MAX credentials.
+- Run `CHROME=/path/to/chrome bun run test:browser` with a local Chromium executable to check the chat UI.

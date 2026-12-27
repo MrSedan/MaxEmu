@@ -44,7 +44,8 @@ export function createDelivery(db: Database, log: (title: string, data: unknown)
       'Invalid secret');
     const sub = { url, time: Date.now(), update_types, secret };
     db.run('INSERT OR REPLACE INTO subscriptions (url, data) VALUES (?, ?)', [url, JSON.stringify(sub)]);
-    db.run('DELETE FROM updates');
+    const { changes } = db.run('DELETE FROM updates');
+    if (changes) log('Webhook · очередь очищена', { discarded: changes });
     subscriptions.set(url, sub);
     broadcast({ subscriptions: list() });
     return { success: true };

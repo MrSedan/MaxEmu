@@ -65,6 +65,19 @@ test('new sessions restore the Mini App URL and the last selected user', async (
   expect((await initialView()).settings).toEqual({ user_id: 103, app_url });
 });
 
+test('switching to webhooks records the discarded queue, even after clearing the chat', async () => {
+  await api('/ui/start', 'POST', {});
+  await api('/ui/messages', 'POST', { text: 'Pending' });
+  await api('/ui/messages?user_id=101', 'DELETE');
+  const url = 'http://127.0.0.1/hook';
+  await api('/subscriptions', 'POST', { url });
+  const view = await initialView();
+  expect(view.isolated).toBe(false);
+  expect(view.events).toContainEqual(expect.objectContaining({ data: { discarded: 2 } }));
+  await api('/subscriptions?url=' + encodeURIComponent(url), 'DELETE');
+  expect(await api('/updates?marker=0&timeout=0')).toMatchObject({ updates: [] });
+});
+
 test('webhook subscriptions survive restart without exposing secrets', async () => {
   const received = Promise.withResolvers<{ headers: Headers; body: unknown }>();
   const hook = Bun.serve({

@@ -36,6 +36,7 @@ export type Subscription = { url: string; time: number; update_types: string[] |
 export type LogEntry = { title: string; time: number; data: unknown };
 export type ChatItem = Message | { started: number; chat_id: number };
 export type View = {
+  isolated: boolean;
   items: ChatItem[];
   events: LogEntry[];
   subscriptions: Subscription[];

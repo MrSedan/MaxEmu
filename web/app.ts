@@ -111,7 +111,10 @@ function configure(list: Subscription[]) {
   el('subscriptions').replaceChildren(...list.map(({ url }) => {
     const remove = document.createElement('button');
     remove.textContent = 'Отключить ' + url;
-    remove.onclick = () => send('/subscriptions?url=' + encodeURIComponent(url));
+    remove.onclick = () => {
+      if (list.length === 1) show('disconnect');
+      else send('/subscriptions?url=' + encodeURIComponent(url));
+    };
     return remove;
   }));
 }
@@ -150,6 +153,7 @@ stream.onerror = () => {
 };
 stream.onmessage = event => {
   const change: Change = JSON.parse(event.data);
+  if (change.isolated !== undefined) el('storage').textContent = change.isolated ? 'В памяти' : 'SQLite';
   if (change.settings) {
     const userId = Number(sessionStorage.getItem('user-id') ?? change.settings.user_id);
     profile = profiles.find(p => p.user.user_id === userId) ?? profiles[0];
@@ -238,6 +242,7 @@ el('confirm').onclick = async () => {
 };
 el('subscribe').onsubmit = async event => {
   event.preventDefault();
+  if (!subscriptions.length && !confirm('Подключить Webhook? Очередь Long Polling будет удалена без возможности восстановления.')) return;
   const url = el('url') as HTMLInputElement;
   const secret = el('secret') as HTMLInputElement;
   if (await send('/subscriptions', { url: url.value, secret: secret.value || undefined })) {

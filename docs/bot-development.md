@@ -19,7 +19,7 @@ Expect `user_id: 9001`, `username: "local_bot"` and `is_bot: true` from `/me`. T
 
 Reuse an existing instance for manual testing. If the server is offline, run `bun install --frozen-lockfile` and `bun start` from the MaxEmulator checkout (`~/Projects/MaxEmulator` on the development machine).
 
-For isolated tests, run `bun -e 'import { createEmulator } from "./server.ts"; console.log(createEmulator(0).url.href)'` from that checkout. This prints a temporary server URL and uses an in-memory database. Point the bot and browser at that URL. Stop only the process you started when the test ends.
+For isolated tests, run `bun run isolated` from that checkout. This prints a temporary server URL and uses an in-memory database. Point the bot and browser at that URL. Give the bot a separate test store. Stop only the process you started when the test ends.
 
 - Use the emulator origin without a bot path or token suffix. If the emulator uses a custom `PORT`, update the base URL, chat URL and bridge script together. Send the raw token in `Authorization`. The emulator skips token verification.
 - Keep the URL and token configurable. In development, fail locally if the emulator is unavailable. Never fall back to the live service.
