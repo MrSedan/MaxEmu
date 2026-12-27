@@ -1,4 +1,5 @@
 :root {
+  -webkit-tap-highlight-color: transparent;
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   color: #1b2038; background: #f5f6fb;
   --accent: #5949df; --muted: #59617b; --line: #e5e8f1;

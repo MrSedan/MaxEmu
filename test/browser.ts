@@ -341,6 +341,7 @@ async function phoneChat() {
     assert.equal(await page.locator('header:visible, aside:visible, #chat-id:visible, #app-config:visible').count(), 0);
     assert.ok((await user.boundingBox())!.y < 60);
     await user.selectOption('105');
+    await user.locator('option:checked', { hasText: /^Сотрудник$/ }).waitFor({ state: 'attached' });
     assert.equal(await user.locator('option:checked').innerText(), 'Сотрудник');
     assert.ok(await user.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
     assert.ok(await composer.evaluate(el => el.getBoundingClientRect().bottom === innerHeight));
@@ -348,6 +349,9 @@ async function phoneChat() {
       document.documentElement.scrollHeight === innerHeight));
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  for (const control of [user, page.locator('#send'), page.locator('#open-app')]) {
+    assert.equal(await control.evaluate(el => getComputedStyle(el).getPropertyValue('-webkit-tap-highlight-color')), 'rgba(0, 0, 0, 0)');
+  }
   await user.selectOption('101');
   await page.locator('#text').fill('Сообщение с телефона');
   await page.locator('#send').click();
