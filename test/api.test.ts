@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { createHmac } from 'node:crypto';
 import { createEmulator } from '../server';
-import type { Message, Update } from '../protocol';
+import { miniAppUrl, type Message, type Update } from '../protocol';
 
 let server: ReturnType<typeof createEmulator>;
 beforeEach(() => { server = createEmulator(0); });
@@ -181,6 +181,17 @@ test('bad URLs, secret, target, text, button and JSON are rejected', async () =>
   for (const body of [null, {}, { text: 'x'.repeat(4001) }, { attachments: [keyboard] }]) {
     expect((await request('/messages?user_id=101', 'POST', body)).status).toBe(400);
   }
+});
+
+test('Mini App URLs use a different port after HTTP and HTTPS defaults are applied', () => {
+  const http = new URL('http://127.0.0.1/');
+  const https = new URL('https://localhost/');
+  expect(miniAppUrl('https://localhost:80/', http)).toBeNull();
+  expect(miniAppUrl('http://127.0.0.1:443/', https)).toBeNull();
+  expect(miniAppUrl(http.href, new URL('https://localhost:80/'))).toBeNull();
+  expect(miniAppUrl(https.href, new URL('http://127.0.0.1:443/'))).toBeNull();
+  expect(miniAppUrl(https.href, http)?.href).toBe(https.href);
+  expect(miniAppUrl(http.href, https)?.href).toBe(http.href);
 });
 
 test('the shared Mini App URL must use a separate loopback HTTP origin', async () => {
