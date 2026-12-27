@@ -34,7 +34,10 @@ test('only connections and reconnections receive snapshots, chat changes identif
   const next = await events();
   expect((await next()).items).toEqual([]);
   await request('/ui/start?user_id=101', 'POST');
-  expect(await next()).toEqual({ append: { chat_id: 1001, started: expect.any(Number) } });
+  const start = await next();
+  expect(start).toEqual({ append: { id: expect.any(Number), chat_id: 1001, started: expect.any(Number) } });
+  const joined = await events();
+  expect((await joined()).items).toEqual([start.append!]);
   expect((await next()).event?.title).toBe('bot_started');
   const { message } = await request('/messages?user_id=102', 'POST', { text: 'Привет' }) as { message: Message };
   expect(await next()).toEqual({ append: message });
@@ -63,7 +66,7 @@ test('each dialog keeps 100 recent items in view without deleting earlier messag
   }
   const next = await events();
   const snapshot = await next() as View;
-  expect(snapshot.items).toEqual([{ chat_id: 1003, started: expect.any(Number) }, ...messages.slice(1)]);
+  expect(snapshot.items).toEqual([{ id: expect.any(Number), chat_id: 1003, started: expect.any(Number) }, ...messages.slice(1)]);
   expect(snapshot.events).toHaveLength(100);
   const mid = messages.at(-1)!.body.mid;
   await request('/messages?message_id=' + mid, 'DELETE');

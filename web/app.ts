@@ -1,5 +1,5 @@
 import {
-  profiles, historyLimit, itemTime, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription, type View,
+  profiles, historyLimit, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription, type View,
 } from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -57,7 +57,7 @@ function time(timestamp: number, seconds = false) {
 }
 
 function itemKey(item: ChatItem) {
-  return 'body' in item ? item.body.mid : String(itemTime(item));
+  return 'body' in item ? item.body.mid : String(item.id);
 }
 
 function renderItem(item: ChatItem) {

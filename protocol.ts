@@ -42,7 +42,8 @@ export type Update = { timestamp: number; user_locale: string } & (
 
 export type Subscription = { url: string; time: number; update_types: string[] | null };
 export type LogEntry = { title: string; time: number; data: unknown; failed?: boolean };
-export type ChatItem = Message | { started: number; chat_id: number } | { stopped: number; chat_id: number };
+export type Notice = { started: number; chat_id: number } | { stopped: number; chat_id: number };
+export type ChatItem = Message | (Notice & { id: number });
 export function itemTime(item: ChatItem) {
   return 'body' in item ? item.timestamp : 'started' in item ? item.started : item.stopped;
 }

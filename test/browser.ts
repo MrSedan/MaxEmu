@@ -136,7 +136,29 @@ async function reading() {
   await page.locator('#messages', { hasText: 'Message 102' }).waitFor();
   assert.equal(await page.locator('#messages .bubble').count(), 100);
   assert.ok(await history.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight <= 1));
+  await simultaneousNotices(second);
   await second.close();
+}
+
+async function simultaneousNotices(tab: typeof page) {
+  const now = Date.now;
+  const timestamp = now();
+  try {
+    Date.now = () => timestamp;
+    for (let i = 0; i < 20; i++) {
+      await fetch(new URL('/ui/start?user_id=102', server.url), { method: 'POST' });
+    }
+  } finally {
+    Date.now = now;
+  }
+  const notices = tab.locator('#messages .notice');
+  await notices.nth(19).waitFor();
+  const line = notices.nth(5);
+  await line.evaluate(el => el.scrollIntoView({ block: 'start' }));
+  const position = await line.evaluate(el => el.getBoundingClientRect().top);
+  await reply(102, 'After the notices');
+  await tab.locator('#messages', { hasText: 'After the notices' }).waitFor();
+  assert.ok(Math.abs(await line.evaluate(el => el.getBoundingClientRect().top) - position) < 1);
 }
 
 async function sharedUrl() {

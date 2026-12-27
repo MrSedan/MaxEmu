@@ -139,7 +139,7 @@ test('all dialogs retain starts, messages, edits, deletions and sequence numbers
   expect((await request('/messages/' + deleted.body.mid)).status).toBe(404);
   const view = await initialView();
   expect(view.items).toMatchObject([
-    { chat_id: 1002, started: expect.any(Number) }, message,
+    { id: expect.any(Number), chat_id: 1002, started: expect.any(Number) }, message,
     { recipient: { chat_id: 1002 }, body: { mid: reply.body.mid, text: 'After' } },
   ]);
   const next = await api<{ message: Message }>('/messages?user_id=103', 'POST', { text: 'Next' });
