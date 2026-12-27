@@ -1,4 +1,6 @@
-import { profiles, historyLimit, itemTime, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
+import {
+  profiles, historyLimit, itemTime, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription, type View,
+} from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
 const dialog = el('dialog') as HTMLDialogElement;
@@ -7,9 +9,11 @@ const composer = el('composer') as HTMLFormElement;
 const menu = el('menu');
 const notify = el('toast');
 const selector = el('user') as HTMLSelectElement;
+const fixture = el('fixture') as HTMLSelectElement;
 const history = el('history');
 const threads = new Map(profiles.map(({ chatId }) => [chatId, el('messages').cloneNode() as HTMLElement]));
 let profile = profiles[0];
+let fixtures: View['fixtures'] = {};
 let toastTimer: number;
 
 function toast(message: string) {
@@ -94,6 +98,7 @@ function renderItem(item: ChatItem) {
 function renderEvent(entry: LogEntry) {
   const button = document.createElement('button');
   button.className = entry.title.includes(' ') ? 'entry api' : 'entry';
+  if (entry.failed) button.classList.add('failed');
   button.innerHTML = '<code></code><svg><use href="#arrow"/></svg>';
   button.querySelector('code')!.textContent = entry.title;
   button.firstElementChild!.after(time(entry.time, true));
@@ -167,6 +172,15 @@ function renderChat(change?: Change) {
   el('target').textContent = 'POST /messages?chat_id=' + profile.chatId;
 }
 
+function renderFixture() {
+  el('fixture-user').textContent = selector.selectedOptions[0].text;
+  fixture.value = fixtures[profile.chatId] ?? 'normal';
+  fixture.classList.toggle('active', fixture.value !== 'normal');
+}
+fixture.onchange = async () => {
+  if (!await send('/ui/fixture', { mode: fixture.value })) renderFixture();
+};
+
 for (const { user } of profiles) {
   selector.add(new Option(user.first_name + ' · ' + user.user_id, String(user.user_id)));
 }
@@ -177,6 +191,7 @@ selector.onchange = () => {
   text.value = '';
   text.style.height = 'auto';
   renderChat();
+  renderFixture();
 };
 
 const stream = new EventSource('/ui/events');
@@ -199,6 +214,10 @@ stream.onmessage = event => {
     updateAppUrl(change.settings.app_url ?? localStorage.getItem('mini-url') ?? '');
   }
   if (change.app_url) updateAppUrl(change.app_url);
+  if (change.fixtures) {
+    fixtures = change.fixtures;
+    renderFixture();
+  }
   if (change.items || change.append || change.edit || change.remove || change.clear) renderChat(change);
   if (change.subscriptions) configure(change.subscriptions);
   if (change.notification && change.chatId === profile.chatId) toast(change.notification);

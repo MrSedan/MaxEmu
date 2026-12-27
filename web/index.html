@@ -102,6 +102,14 @@
           <button id="token" title="Скопировать токен"><code>local</code><svg><use href="#copy"/></svg></button>
         </div>
         <div class="value"><span>Хранилище</span><strong id="storage"></strong></div>
+        <label class="delivery">Тест доставки · <strong id="fixture-user"></strong>
+          <select id="fixture">
+            <option value="normal">Обычная отправка</option>
+            <option value="blocked">403 · Блокировать до сброса</option>
+            <option value="rate_limit">429 · Разово, Retry-After 45 с</option>
+            <option value="disconnect">Принять и оборвать связь · разово</option>
+          </select>
+        </label>
       </section>
       <section class="panel journal">
         <div class="journal-bar">
@@ -139,6 +147,8 @@
       <p>Эмулятор не отвечает сам. Отправьте ответ через <code id="target"></code>.</p>
       <h3>Тестовые данные</h3>
       <p>Профиль выбирается в каждой вкладке отдельно. Все вкладки видят последние 100 записей каждого чата и общий журнал. Используйте только вымышленные данные.</p>
+      <p>«Тест доставки» меняет ответы на <code>POST /messages</code> для выбранного профиля во всех вкладках. Блокировка действует до выбора «Обычная отправка» или перезапуска. Ошибка 429 и обрыв связи срабатывают один раз. При обрыве сообщение уже в чате. «Стоп» отправляет событие отдельно от блокировки.</p>
+      <p>Эмулятор не воспроизводит группы, отправку файлов, интерфейс телефона и реальные лимиты доставки MAX.</p>
       <p><code>bun start</code> сохраняет чаты и настройки в SQLite. Для отдельного теста выполните <code>bun run isolated</code>. Данные этого эмулятора останутся только в памяти до остановки. Запускайте бота с отдельным хранилищем.</p>
     </div>
     <div id="app-settings">

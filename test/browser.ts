@@ -216,6 +216,52 @@ async function miniApp() {
   await page.locator('#exit').click();
 }
 
+async function faults() {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const select = page.locator('#fixture');
+  const user = page.locator('#user');
+  const event = (hasText: string) => page.locator('#events .entry.failed', { hasText }).first().waitFor();
+  async function configure(mode: string) {
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url().includes('/ui/fixture?')),
+      select.selectOption(mode),
+    ]);
+    assert.equal(response.status(), 200);
+  }
+  const send = () => page.evaluate(async () => {
+    try {
+      const response = await fetch('/messages?user_id=103', {
+        method: 'POST', body: JSON.stringify({ text: 'Fixture reply' }),
+      });
+      await response.json();
+      return response.status;
+    } catch (error) {
+      return (error as Error).name;
+    }
+  });
+  await user.selectOption('103');
+  await configure('blocked');
+  await user.selectOption('102');
+  assert.equal(await select.inputValue(), 'normal');
+  await user.selectOption('103');
+  assert.equal(await select.inputValue(), 'blocked');
+  assert.equal(await send(), 403);
+  await event('403');
+  await configure('rate_limit');
+  assert.equal(await send(), 429);
+  await event('429');
+  assert.equal(await select.inputValue(), 'normal');
+  assert.equal(await page.locator('#messages .bubble').count(), 0);
+  await configure('disconnect');
+  const failed = send();
+  await event('Обрыв');
+  await page.locator('#messages .bubble', { hasText: 'Fixture reply' }).waitFor();
+  assert.equal(await select.inputValue(), 'normal');
+  assert.equal(await failed, 'TypeError');
+  assert.equal(await page.locator('#messages .bubble').count(), 1);
+  assert.equal(await send(), 200);
+}
+
 try {
   await page.goto(server.url.href);
   await page.locator('#status.online').waitFor();
@@ -226,6 +272,7 @@ try {
   await page.locator('#commands').click();
   await page.locator('[data-action=stop]').click();
   await page.locator('#messages .notice', { hasText: 'bot_stopped' }).waitFor();
+  await faults();
 } finally {
   await browser.close();
   await app.stop(true);

@@ -78,6 +78,14 @@ test('switching to webhooks records the discarded queue, even after clearing the
   expect(await api('/updates?marker=0&timeout=0')).toMatchObject({ updates: [] });
 });
 
+test('delivery fixtures never persist to SQLite', async () => {
+  await api('/ui/fixture?user_id=101', 'POST', { mode: 'blocked' });
+  expect((await initialView()).fixtures).toEqual({ 1001: 'blocked' });
+  await restart();
+  expect((await initialView()).fixtures).toEqual({});
+  await api('/messages?user_id=101', 'POST', { text: 'Normal again' });
+});
+
 test('webhook subscriptions survive restart without exposing secrets', async () => {
   const received = Promise.withResolvers<{ headers: Headers; body: unknown }>();
   const hook = Bun.serve({

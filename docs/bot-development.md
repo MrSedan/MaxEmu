@@ -129,6 +129,7 @@ Replace placeholders with URL-encoded values. An answer can also include a `mess
 - Start the bot with local settings. Trigger **Старт** and the literal `/start` separately. Inspect **Журнал событий** for the raw events and verify the specified behavior for each.
 - Send messages from two profiles. Confirm replies stay in the originating chat. For restricted actions, demonstrate one allowed and one denied request.
 - If the bot uses callbacks, click a real button. Verify the correct actor, a single answer and no duplicated side effect on retry.
+- Use [delivery fixtures](../README.md#delivery-fixtures) to test a blocked dialog, `Retry-After` and an interrupted response after acceptance. Verify `bot_stopped` separately. Restore normal delivery after each scenario.
 - If the bot uses a Mini App, verify the selected identity, `start_param`, Back and close. Confirm the backend rejects modified launch data.
 - Restart the bot. Check that polling resumes or the webhook still works. With `bun start`, the emulator retains chats, pending updates, subscriptions and settings in SQLite. Clearing the event log leaves the queue intact.
 - Report the run commands, tested scenarios, results and remaining gaps. Keep live credentials and webhook secrets out of the report.

@@ -86,3 +86,22 @@ test('a saved Mini App URL reaches every tab without changing its user', async (
   const reconnect = await events();
   expect((await reconnect()).settings).toEqual({ user_id: 103, app_url });
 });
+
+test('disconnect accepts exactly one message, resets the fixture and loses the HTTP response', async () => {
+  const next = await events();
+  await next();
+  await request('/ui/fixture?user_id=101', 'POST', { mode: 'disconnect' });
+  expect(await next()).toEqual({ fixtures: { 1001: 'disconnect' } });
+  const path = '/messages?chat_id=1001';
+  const pending = fetch(new URL(path, server.url), {
+    method: 'POST', body: JSON.stringify({ text: 'Accepted once' }),
+  }).then(response => response.json()).catch(error => error);
+  const sent = (await next()).append as Message;
+  expect(sent.body.text).toBe('Accepted once');
+  expect(await next()).toEqual({ fixtures: {} });
+  expect((await next()).event?.data).toMatchObject({ accepted: true, message_id: sent.body.mid });
+  const reconnect = await events();
+  expect((await reconnect()).items).toEqual([sent]);
+  await request(path, 'POST', { text: 'Recovered' });
+  expect(await pending).toMatchObject({ code: 'ECONNRESET' });
+});

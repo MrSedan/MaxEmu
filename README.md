@@ -88,6 +88,19 @@ curl -s -X DELETE -G http://127.0.0.1:8081/subscriptions \
   --data-urlencode 'url=http://127.0.0.1:3000/hook'
 ```
 
+## Delivery fixtures
+
+Choose **Тест доставки** for the selected profile, or send `POST /ui/fixture?user_id=102` with a body such as `{"mode":"rate_limit"}`. Each mode affects only bot sends to that dialog through `POST /messages`, whether addressed by `chat_id` or `user_id`. All tabs share the setting. Restarting the emulator clears all modes.
+
+| `mode` | Effect |
+| --- | --- |
+| `normal` | Restore ordinary sends. |
+| `blocked` | Reject sends with HTTP 403 and `user.blocked` until reset. |
+| `rate_limit` | Reject one send with HTTP 429 and `Retry-After: 45`. Check the client's retry schedule. The fixture resets immediately. |
+| `disconnect` | Accept one message and interrupt the HTTP 200 response during the JSON body. Read the body to observe the connection failure. The accepted message stays in the chat. |
+
+Inspect the failed request in **Журнал событий**. For an interrupted response the log includes the accepted message ID. Verify how the bot handles an unknown delivery result before retrying. To test the user's stop action separately, choose **Стоп** or send `POST /ui/stop?user_id=102` with `{}`. This emits `bot_stopped` without changing the delivery fixture.
+
 ## Mini Apps
 
 1. Run your own Mini App on a different local port. It must allow embedding by the emulator. The launch parameters use the URL fragment. Use a URL without a hash route.
@@ -122,6 +135,6 @@ Use the real chat frame for these checks.
 - [GET /chats/{chat_id}](https://dev.max.ru/docs-api/methods/GET/chats/-chatId-/) returns the private dialog and its `dialog_with_user` profile. The emulator uses the latest stored start, stop or message timestamp for `last_event_time`, or `0` for an empty dialog. Unknown chat IDs return 404.
 - [GET /me](https://dev.max.ru/docs-api/methods/GET/me) returns the test bot. [POST /messages](https://dev.max.ru/docs-api/methods/POST/messages) accepts either a known `user_id` or `chat_id`, text up to 4000 characters and one inline keyboard. Buttons support `link`, `callback`, and `open_app`.
 - Read one message with `GET /messages/{messageId}`. Use `PUT` or `DELETE` on `/messages?message_id=...`. [POST /answers](https://dev.max.ru/docs-api/methods/POST/answers) accepts `callback_id` in the query and `message` or `notification` in the body.
-- This emulator omits groups, uploads, formatting, rate limits, production retention rules, automatic webhook removal after eight hours, and native device APIs. See [production delivery rules](docs/max-api.md).
+- This emulator omits groups, file attachments, formatting, real rate limits, production retention rules, automatic webhook removal after eight hours, native layouts and device APIs. See [production delivery rules](docs/max-api.md).
 - Run `bun test` and `bun run check`. The tests use isolated loopback ports and need no MAX credentials.
 - Run `CHROME=/path/to/chrome bun run test:browser` with a local Chromium executable to check the chat UI.

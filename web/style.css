@@ -116,6 +116,9 @@ aside { gap: 20px }
 .value code { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .value svg { width: 17px; color: #828ba4 }
 .value button:hover, .value button:hover svg { color: var(--accent) }
+.delivery { display: block; margin-top: 8px; font-size: 14px; color: var(--muted) }
+#fixture { appearance: auto; margin-top: 5px; width: 100%; padding: 8px; color: #353d5a; font-size: 13px }
+#fixture.active, .entry.failed code { color: #a2253a }
 .journal { flex: 1 }
 .journal-bar { gap: 9px; padding: 16px 19px 16px 23px; border-bottom: 1px solid var(--line) }
 #count { font-size: 12px; line-height: 21px; border-radius: 8px; min-width: 22px; padding: 0 6px; text-align: center; color: var(--accent); font-weight: 600; background: #f0eeff }
@@ -130,6 +133,7 @@ aside { gap: 20px }
 .entry code { text-align: left; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #343c59; font-size: 13px }
 .entry::before { content: ''; width: 7px; height: 7px; background: var(--accent); border-radius: 50% }
 .entry.api::before { background: #1eb992 }
+.entry.failed::before { background: #a2253a }
 .entry svg { width: 15px }
 dialog { width: min(92vw, 500px); border: none; color: inherit; padding: 28px; border-radius: 20px; box-shadow: 0 8px 50px #16133c24 }
 dialog::backdrop { background: #20264852; backdrop-filter: blur(3px) }

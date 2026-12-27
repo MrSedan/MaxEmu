@@ -83,6 +83,38 @@ test('bot_stopped identifies the selected user for polling and webhook delivery'
   }
 });
 
+test('blocking applies only to bot sends for the named profile until explicitly reset', async () => {
+  const fixture = '/ui/fixture?user_id=102';
+  expect((await request('/ui/fixture', 'POST', { mode: 'blocked' })).status).toBe(400);
+  expect((await request(fixture, 'POST', { mode: 'typo' })).status).toBe(400);
+  expect((await request('/ui/fixture?user_id=999', 'POST', { mode: 'blocked' })).status).toBe(404);
+  await api(fixture, 'POST', { mode: 'blocked' });
+  for (const target of ['user_id=102', 'chat_id=1002']) {
+    const response = await request('/messages?' + target, 'POST', { text: 'Blocked' });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'user.blocked' });
+  }
+  expect(await api('/chats/1002')).toMatchObject({ last_event_time: 0 });
+  await api('/messages?user_id=101', 'POST', { text: 'Other dialog' });
+  await api('/ui/messages?user_id=102', 'POST', { text: 'From Maria' });
+  expect(await api('/updates?timeout=0&marker=0')).toMatchObject({ updates: [{ update_type: 'message_created' }] });
+  await api(fixture, 'POST', { mode: 'normal' });
+  await api('/messages?user_id=102', 'POST', { text: 'Allowed' });
+});
+
+test('the 429 fixture rejects one concurrent send and supplies Retry-After', async () => {
+  await api('/ui/fixture?user_id=103', 'POST', { mode: 'rate_limit' });
+  await api('/messages?user_id=102', 'POST', { text: 'Other dialog' });
+  const attempts = await Promise.all(['One', 'Two'].map(text =>
+    request('/messages?chat_id=1003', 'POST', { text })));
+  expect(attempts.map(r => r.status).sort()).toEqual([200, 429]);
+  const limited = attempts.find(r => r.status === 429)!;
+  expect(limited.headers.get('Retry-After')).toBe('45');
+  expect(await limited.json()).toMatchObject({ code: 'too.many.requests' });
+  const accepted = await attempts.find(r => r.status === 200)!.json() as { message: Message };
+  expect(accepted.message.body.seq).toBe(2);
+});
+
 test('inline callback and answer, message edits and deletion', async () => {
   const button = { type: 'callback', text: 'Next', payload: 'page-2' };
   const { message } = await api<{ message: Message }>('/messages?chat_id=1001', 'POST', {

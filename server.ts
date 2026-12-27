@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import index from './web/index.html';
 import { createChat } from './chat';
 import { check, createDelivery } from './delivery';
-import { bot, miniAppUrl, profiles, type Change, type LogEntry, type View } from './protocol';
+import { bot, miniAppUrl, profiles, type Change, type Fixture, type LogEntry, type View } from './protocol';
 import { launchParams } from './launch';
 
 const bridge = await Bun.build({
@@ -34,6 +34,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
   const settings = db.query<View['settings'], []>('SELECT user_id, app_url FROM settings');
   const clients = new Set<(change: Change) => void>();
   const events: LogEntry[] = [];
+  const fixtures: View['fixtures'] = {};
   const delivery = createDelivery(db, log, broadcast);
   const chat = createChat(db, delivery.publish, broadcast);
 
@@ -41,8 +42,14 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
     for (const send of clients) send(change);
   }
 
-  function log(title: string, data: unknown) {
-    const event = { title, data, time: Date.now() };
+  function setFixture(chatId: number, mode: Fixture) {
+    if (mode === 'normal') delete fixtures[chatId];
+    else fixtures[chatId] = mode;
+    broadcast({ fixtures });
+  }
+
+  function log(title: string, data: unknown, failed?: boolean) {
+    const event = { title, data, time: Date.now(), failed };
     events.unshift(event);
     if (events.length > 100) events.pop();
     broadcast({ event });
@@ -55,7 +62,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         send = change => controller.enqueue('data: ' + JSON.stringify(change) + '\n\n');
         clients.add(send);
         send({
-          isolated: db.filename === ':memory:', items: chat.items,
+          isolated: db.filename === ':memory:', fixtures, items: chat.items,
           subscriptions: delivery.list(), events, settings: settings.get()!,
         });
       },
@@ -86,6 +93,14 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         check(query.has('user_id') && !query.has('chat_id'), 'Specify user_id');
         chat.stop(profile(query));
         break;
+      case 'POST /ui/fixture': {
+        check(query.has('user_id') && !query.has('chat_id'), 'Specify user_id');
+        const { mode } = await readBody(request);
+        check(mode === 'normal' || mode === 'blocked' || mode === 'rate_limit' || mode === 'disconnect',
+          'Invalid fixture mode');
+        setFixture(profile(query).chatId, mode);
+        break;
+      }
       case 'GET /ui/launch':
         return launchParams(profile(query), query.get('startapp'));
       case 'POST /ui/settings': {
@@ -113,9 +128,33 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
       case 'POST /ui/callback':
         chat.click(profile(query), mid, (await readBody(request)).payload);
         break;
-      case 'POST /messages':
+      case 'POST /messages': {
         check(query.has('chat_id') !== query.has('user_id'), 'Specify either chat_id or user_id');
-        return chat.send(profile(query), true, await readBody(request));
+        const recipient = profile(query);
+        const body = await readBody(request);
+        const chatId = recipient.chatId;
+        const mode = fixtures[chatId];
+        if (mode === 'blocked' || mode === 'rate_limit') {
+          const limited = mode === 'rate_limit';
+          if (limited) setFixture(chatId, 'normal');
+          const status = limited ? 429 : 403;
+          const error = limited ? { code: 'too.many.requests', message: 'Too many requests' }
+            : { code: 'user.blocked', message: 'User blocked the bot' };
+          log(status + ' · ' + route, { chat_id: chatId, ...error }, true);
+          return Response.json(error, { status, headers: limited ? { 'Retry-After': '45' } : undefined });
+        }
+        const sent = chat.send(recipient, true, body);
+        if (mode !== 'disconnect') return sent;
+        setFixture(chatId, 'normal');
+        log('Обрыв · ' + route, { chat_id: chatId, accepted: true, message_id: sent.message.body.mid }, true);
+        // Start the response so browsers do not retry a POST on a reused connection.
+        return new Response(new ReadableStream({
+          start(controller) {
+            controller.enqueue('{"message":');
+            setTimeout(() => controller.error(new Error('Simulated disconnect')), 0);
+          },
+        }), { headers: { 'content-type': 'application/json' } });
+      }
       case 'PUT /messages':
         chat.edit(mid, await readBody(request));
         break;
@@ -152,6 +191,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         }
         if (route === 'GET /updates') server.timeout(request, 95);
         const result = await handle(route, url.searchParams, request);
+        if (result instanceof Response) return result;
         if (!url.pathname.startsWith('/ui/')) log(route, result);
         return Response.json(result);
       } catch (error) {
@@ -162,7 +202,7 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         const { status, message } = error;
         const code = status === 404 ? 'not.found' : status === 405 ? 'method.not.allowed' :
           status === 403 ? 'access.denied' : 'invalid.request';
-        log(route, { code, message });
+        log(route, { code, message }, true);
         return Response.json({ code, message }, { status });
       }
     },

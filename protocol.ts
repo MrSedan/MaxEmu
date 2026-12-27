@@ -41,15 +41,17 @@ export type Update = { timestamp: number; user_locale: string } & (
 );
 
 export type Subscription = { url: string; time: number; update_types: string[] | null };
-export type LogEntry = { title: string; time: number; data: unknown };
+export type LogEntry = { title: string; time: number; data: unknown; failed?: boolean };
 export type ChatItem = Message | { started: number; chat_id: number } | { stopped: number; chat_id: number };
 export function itemTime(item: ChatItem) {
   return 'body' in item ? item.timestamp : 'started' in item ? item.started : item.stopped;
 }
 
 export const historyLimit = 100;
+export type Fixture = 'normal' | 'blocked' | 'rate_limit' | 'disconnect';
 export type View = {
   isolated: boolean;
+  fixtures: Partial<Record<number, Fixture>>;
   items: ChatItem[];
   events: LogEntry[];
   subscriptions: Subscription[];

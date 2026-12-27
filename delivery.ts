@@ -14,7 +14,11 @@ function integer(query: URLSearchParams, name: string, fallback: number, min: nu
   return Number(value);
 }
 
-export function createDelivery(db: Database, log: (title: string, data: unknown) => void, broadcast: (change: Change) => void) {
+export function createDelivery(
+  db: Database,
+  log: (title: string, data: unknown, failed?: boolean) => void,
+  broadcast: (change: Change) => void,
+) {
   db.run(`
     CREATE TABLE IF NOT EXISTS subscriptions (url TEXT PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS updates (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL);
@@ -76,7 +80,7 @@ export function createDelivery(db: Database, log: (title: string, data: unknown)
     }
     const retry = status !== 200 && attempt < 10 && subscriptions.get(sub.url) === sub;
     const delay = retry ? 60 * 2.5 ** attempt : 0;
-    log('Webhook · ' + status, { update_type: update.update_type, status, retry_seconds: delay });
+    log('Webhook · ' + status, { update_type: update.update_type, status, retry_seconds: delay }, status !== 200);
     if (retry) setTimeout(() => deliver(sub, update, attempt + 1), delay * 1000).unref();
   }
 
