@@ -55,6 +55,15 @@ if (!official) {
   } });
 }
 
+window.addEventListener('keydown', event => {
+  if (window === parent || event.key !== 'Escape' || event.repeat || event.isComposing ||
+    document.querySelector('dialog[open], :popover-open')) return;
+  // Give handlers registered after this script a chance to consume Escape.
+  setTimeout(() => {
+    if (!event.defaultPrevented) send('WebAppClose');
+  }, 0);
+});
+
 window.addEventListener('message', event => {
   if (event.source !== parent || event.origin !== host || event.data !== 'WebAppBackButtonPressed') return;
   if (official) official.receiveEvent(event.data, {});

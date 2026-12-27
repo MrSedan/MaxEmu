@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Database } from 'bun:sqlite';
-import { chromium, type Locator } from 'playwright-core';
+import { chromium, type Dialog, type Locator } from 'playwright-core';
 import { createEmulator } from '../server';
 import type { Message } from '../protocol';
 
@@ -237,6 +237,35 @@ async function miniApp() {
   await answerDialog(frame.locator('#scan'), 'TEST:123');
   await result('TEST:123');
   await frame.locator('#enable').click();
+  const prompt = page.waitForEvent('dialog');
+  const key = page.keyboard.press('Escape');
+  const confirmation = await prompt;
+  assert.match(confirmation.message(), /Закрыть/);
+  await confirmation.dismiss();
+  await key;
+  assert.ok(await iframe.isVisible());
+  const unexpected: string[] = [];
+  const dismiss = (dialog: Dialog) => {
+    unexpected.push(dialog.message());
+    return dialog.dismiss();
+  };
+  page.on('dialog', dismiss);
+  await frame.locator('#enable').evaluate(() => {
+    const dialog = document.createElement('dialog');
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  await page.keyboard.press('Escape');
+  await frame.locator('dialog').waitFor({ state: 'hidden' });
+  await frame.locator('#enable').evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }));
+    window.addEventListener('keydown', event => event.preventDefault(), { once: true });
+  });
+  await page.keyboard.press('Escape');
+  await page.locator('#back').click();
+  await result('back');
+  page.off('dialog', dismiss);
+  assert.deepEqual(unexpected, []);
   assert.match(await answerDialog(page.locator('#exit')), /Закрыть/);
   assert.ok(await iframe.isVisible());
   await answerDialog(frame.locator('#close'), '');
