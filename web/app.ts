@@ -56,9 +56,13 @@ function time(timestamp: number, seconds = false) {
   return node;
 }
 
+function itemKey(item: ChatItem) {
+  return 'body' in item ? item.body.mid : String(itemTime(item));
+}
+
 function renderItem(item: ChatItem) {
   const bubble = document.createElement('div');
-  bubble.dataset.key = 'body' in item ? item.body.mid : String(itemTime(item));
+  bubble.dataset.key = itemKey(item);
   if (!('body' in item)) {
     bubble.className = 'notice';
     bubble.textContent = 'Отправлено событие ' + ('started' in item ? 'bot_started' : 'bot_stopped');
@@ -138,8 +142,11 @@ function renderChat(change?: Change) {
   const visible = id === profile.chatId;
   const atEnd = visible && (thread !== el('messages') || history.scrollHeight - history.clientHeight - history.scrollTop <= 2);
   const top = visible && !atEnd ? history.getBoundingClientRect().top : 0;
-  const anchor = visible && !atEnd ? [...thread.children].find(node =>
-    node.getAttribute('data-key') !== change?.remove?.mid && node.getBoundingClientRect().bottom > top) : null;
+  const snapshotKeys = change?.items && new Set(change.items.map(itemKey));
+  const anchor = visible && !atEnd ? [...thread.children].find(node => {
+    const key = node.getAttribute('data-key')!;
+    return key !== change?.remove?.mid && (!snapshotKeys || snapshotKeys.has(key)) && node.getBoundingClientRect().bottom > top;
+  }) : null;
   const before = anchor?.getBoundingClientRect().top;
 
   if (change?.items) {
