@@ -2,6 +2,7 @@ export const profiles = [
   { chatId: 1001, user: { user_id: 101, first_name: 'Алексей', is_bot: false } },
   { chatId: 1002, user: { user_id: 102, first_name: 'Мария', is_bot: false } },
   { chatId: 1003, user: { user_id: 103, first_name: 'Иван', is_bot: false } },
+  { chatId: 1005, user: { user_id: 105, first_name: 'Сотрудник', is_bot: false } },
 ];
 export type Profile = typeof profiles[number];
 type User = Profile['user'];

@@ -60,7 +60,7 @@ async function answerDialog(action: Locator, answer?: string) {
 
 async function warnings() {
   await page.locator('#storage', { hasText: 'В памяти' }).waitFor();
-  await page.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 800, height: 720 });
   assert.ok(await page.locator('#clear-chat').evaluate(el =>
     el.getBoundingClientRect().right <= el.parentElement!.getBoundingClientRect().right));
   assert.ok(await page.locator('#base code').evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -288,7 +288,7 @@ async function miniApp() {
 }
 
 async function faults() {
-  await page.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 800, height: 720 });
   const select = page.locator('#fixture');
   const user = page.locator('#user');
   const event = (hasText: string) => page.locator('#events .entry.failed', { hasText }).first().waitFor();
@@ -333,6 +333,39 @@ async function faults() {
   assert.equal(await send(), 200);
 }
 
+async function phoneChat() {
+  const user = page.locator('#user');
+  const composer = page.locator('#composer');
+  for (const [width, height] of [[320, 568], [390, 844], [430, 340]]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(await page.locator('header:visible, aside:visible, #chat-id:visible, #app-config:visible').count(), 0);
+    assert.ok((await user.boundingBox())!.y < 60);
+    await user.selectOption('105');
+    assert.equal(await user.locator('option:checked').innerText(), 'Сотрудник');
+    assert.ok(await user.evaluate(el => el.getBoundingClientRect().right <= innerWidth));
+    assert.ok(await composer.evaluate(el => el.getBoundingClientRect().bottom === innerHeight));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth &&
+      document.documentElement.scrollHeight === innerHeight));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await user.selectOption('101');
+  await page.locator('#text').fill('Сообщение с телефона');
+  await page.locator('#send').click();
+  const bubble = page.locator('#messages .mine', { hasText: 'Сообщение с телефона' });
+  await bubble.waitFor();
+  await user.selectOption('102');
+  assert.equal(await bubble.count(), 0);
+  await user.selectOption('101');
+  await bubble.waitFor();
+  await page.locator('#open-app').click();
+  await page.frameLocator('#mini iframe').locator('#result').waitFor();
+  assert.equal((await page.locator('#mini iframe').boundingBox())!.width, 390);
+  await page.locator('#exit').click();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('#events').waitFor();
+  await page.locator('#app-config').waitFor();
+}
+
 try {
   await page.goto(server.url.href);
   await page.locator('#status.online').waitFor();
@@ -344,6 +377,7 @@ try {
   await page.locator('[data-action=stop]').click();
   await page.locator('#messages .notice', { hasText: 'bot_stopped' }).waitFor();
   await faults();
+  await phoneChat();
 } finally {
   await browser.close();
   await app.stop(true);

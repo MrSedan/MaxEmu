@@ -1,5 +1,5 @@
 import {
-  profiles, historyLimit, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription, type View,
+  profiles, historyLimit, miniAppUrl, type Change, type ChatItem, type LogEntry, type Profile, type Subscription, type View,
 } from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -65,7 +65,8 @@ function renderItem(item: ChatItem) {
   bubble.dataset.key = itemKey(item);
   if (!('body' in item)) {
     bubble.className = 'notice';
-    bubble.textContent = 'Отправлено событие ' + ('started' in item ? 'bot_started' : 'bot_stopped');
+    bubble.dataset.started = String('started' in item);
+    renderNotice(bubble);
     return bubble;
   }
   bubble.className = item.sender.is_bot ? 'bubble' : 'bubble mine';
@@ -188,9 +189,24 @@ fixture.onchange = async () => {
   if (!await send('/ui/fixture', { mode: fixture.value })) renderFixture();
 };
 
-for (const { user } of profiles) {
-  selector.add(new Option(user.first_name + ' · ' + user.user_id, String(user.user_id)));
+const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)');
+function renderNotice(node: HTMLElement) {
+  const started = node.dataset.started === 'true';
+  node.textContent = phone.matches ? (started ? 'Бот запущен' : 'Бот остановлен')
+    : 'Отправлено событие ' + (started ? 'bot_started' : 'bot_stopped');
 }
+
+function profileName(user: Profile['user']) {
+  return phone.matches ? user.first_name : user.first_name + ' · ' + user.user_id;
+}
+for (const { user } of profiles) {
+  selector.add(new Option(profileName(user), String(user.user_id)));
+}
+phone.onchange = () => {
+  profiles.forEach(({ user }, i) => { selector.options[i].text = profileName(user); });
+  for (const thread of threads.values()) thread.querySelectorAll<HTMLElement>('.notice').forEach(renderNotice);
+  renderFixture();
+};
 selector.onchange = () => {
   profile = profiles[selector.selectedIndex];
   sessionStorage.setItem('user-id', selector.value);

@@ -264,3 +264,11 @@ test('Mini App launch data is signed with local and matches the selected profile
   const signed = fields.map(name => name + '=' + data.get(name)).join('\n');
   expect(data.get('hash')).toBe(createHmac('sha256', key).update(signed).digest('hex'));
 });
+
+test('the pickup staff profile has its own Mini App identity and dialog', async () => {
+  const launch = await api<{ WebAppData: string }>('/ui/launch?user_id=105&startapp=profile');
+  const data = new URLSearchParams(launch.WebAppData);
+  expect(JSON.parse(data.get('user')!)).toMatchObject({ id: 105, first_name: 'Сотрудник' });
+  expect(JSON.parse(data.get('chat')!)).toEqual({ id: 1005, type: 'DIALOG' });
+  expect(data.get('start_param')).toBe('profile');
+});

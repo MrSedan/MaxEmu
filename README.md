@@ -49,6 +49,9 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 | Алексей | 101 | 1001 |
 | Мария | 102 | 1002 |
 | Иван | 103 | 1003 |
+| Сотрудник | 105 | 1005 |
+
+On phones, the chat fills the screen. Switch profiles in the top bar and open the Mini App from the composer. The connection settings and event log remain available on desktop.
 
 Each tab keeps its own profile selection. New sessions start with the last saved user. **Use fictitious data.** Every tab receives all test dialogs and the shared event log. Anyone with access to the emulator can act as any profile. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
 

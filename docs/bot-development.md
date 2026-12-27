@@ -85,6 +85,7 @@ For a callback, the original message sender is the bot. For incoming text, `mess
 | Алексей | 101 | 1001 |
 | Мария | 102 | 1002 |
 | Иван | 103 | 1003 |
+| Сотрудник | 105 | 1005 |
 
 The emulator assigns no roles. Configure test permissions in the bot’s development data. Use the acting user ID for authorization. Check permissions again when processing callbacks and Mini App requests. Keep conversation state separate for each user and dialog.
 
