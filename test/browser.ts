@@ -185,6 +185,18 @@ async function sharedUrl() {
   await second.locator('#app-config').click();
   assert.equal(await second.locator('#app-url').inputValue(), app.url.href + 'shared');
   await page.locator('#exit').click();
+  await second.route('**/ui/events', route => route.abort());
+  await second.reload();
+  await second.locator('#status', { hasText: 'Нет связи' }).waitFor();
+  await second.locator('#app-config').click();
+  await second.locator('#app-url').fill(app.url.href + 'saved');
+  await second.locator('#launch button').click();
+  await second.locator('#mini iframe').waitFor();
+  await second.locator('#exit').click();
+  await second.locator('#open-app').click();
+  await second.locator('#mini[open], #dialog[open]').waitFor();
+  assert.equal(await second.locator('#mini iframe').count(), 1);
+  assert.ok((await second.locator('#mini iframe').getAttribute('src'))!.startsWith(app.url.href + 'saved#'));
   await second.close();
 }
 

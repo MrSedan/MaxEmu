@@ -358,7 +358,11 @@ async function openApp(start: string, selectedUrl?: string) {
     const response = await fetch('/ui/launch?' + params);
     if (!response.ok) throw new Error('Ошибка запуска');
     url.hash = new URLSearchParams(await response.json() as Record<string, string>).toString();
-    if ((selectedUrl || localStorage.getItem('mini-url')) && !await send('/ui/settings', { app_url })) return;
+    if (selectedUrl || localStorage.getItem('mini-url')) {
+      const previous = sharedUrl;
+      if (!await send('/ui/settings', { app_url })) return;
+      if (sharedUrl === previous) updateAppUrl(app_url);
+    }
     if (selected !== profile) return;
     localStorage.removeItem('mini-url');
     dialog.close();
