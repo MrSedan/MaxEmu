@@ -18,6 +18,22 @@ const BackButton = {
   offClick: (handler: () => void) => handlers.delete(handler),
 };
 
+function openCodeReader() {
+  const id = crypto.randomUUID();
+  return new Promise<{ value: string }>((resolve, reject) => {
+    function receive(event: MessageEvent) {
+      if (event.source !== parent || event.origin !== host ||
+        event.data?.type !== 'WebAppCodeReaderResult' || event.data.id !== id) return;
+      window.removeEventListener('message', receive);
+      const { value } = event.data;
+      if (typeof value === 'string' && value) resolve({ value });
+      else reject(new DOMException('Cancelled', 'AbortError'));
+    }
+    window.addEventListener('message', receive);
+    send('WebAppOpenCodeReader', { id });
+  });
+}
+
 const initDataUnsafe = Object.fromEntries([...new URLSearchParams(initData)].map(([key, value]) => {
   if (key === 'chat' || key === 'user') return [key, JSON.parse(value)];
   return [key, key === 'auth_date' ? Number(value) : value];
@@ -29,6 +45,7 @@ const official = client.WebApp;
 if (!official) {
   Object.assign(window, { WebApp: {
     initData, initDataUnsafe, BackButton,
+    openCodeReader: window === parent ? undefined : openCodeReader,
     platform: params.get('WebAppPlatform'),
     version: params.get('WebAppVersion'),
     ready: () => send('WebAppReady'),

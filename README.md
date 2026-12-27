@@ -110,6 +110,13 @@ curl -s 'http://127.0.0.1:8081/messages?user_id=102' \
 
 The local script supplies `window.WebApp.initData`, `initDataUnsafe`, `platform`, `version`, `ready()`, `close()`, closing confirmation, and `BackButton` with `show()`, `hide()`, `isVisible`, `onClick()`, and `offClick()`. Verify the original `initData` string on your development backend using `local` and the [MAX validation procedure](https://dev.max.ru/docs/webapps/validation).
 
+Use the real chat frame for these checks.
+
+- The sandbox allows downloads. Try a calendar export and inspect the saved file. The frame and bridge check the sender window and origin on every message.
+- In the local bridge, `await WebApp.openCodeReader(false)` opens a test prompt. Enter synthetic text to receive `{ value }`. Cancel or submit an empty string for `AbortError`. This fixture uses no camera. It leaves an existing official bridge unchanged.
+- Camera access is disabled by default. To test a separate camera request, select **Разрешить запрос камеры на этот запуск** before opening the app. Only the current frame origin can request access, subject to browser permissions. Quick launches keep the camera disabled.
+- Call `WebApp.enableClosingConfirmation()` and try ×, Escape and `WebApp.close()`. Cancel to keep the app open. Call `WebApp.disableClosingConfirmation()` to restore immediate closing.
+
 ## Scope and checks
 
 - [GET /chats/{chat_id}](https://dev.max.ru/docs-api/methods/GET/chats/-chatId-/) returns the private dialog and its `dialog_with_user` profile. The emulator uses the latest stored start or message timestamp for `last_event_time`, or `0` for an empty dialog. Unknown chat IDs return 404.

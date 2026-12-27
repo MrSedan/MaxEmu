@@ -121,6 +121,7 @@ Replace placeholders with URL-encoded values. An answer can also include a `mess
 3. Choose **Мини-приложение** in the chat header. Enter the local URL and click **Открыть**. The emulator saves one app URL. An `open_app` button uses that URL and passes its `payload` as `start_param`. It generates no callback.
 4. Send the original `window.WebApp.initData` string unchanged to your backend. Follow [MAX validation](https://dev.max.ru/docs/webapps/validation) with token `local` in development. Verify the signature and check `auth_date` in seconds. Use the verified `user.id` and `chat.id`. Treat `initDataUnsafe` as display data. Keep bot credentials on the backend.
 5. Call `window.WebApp.ready()` when the UI is usable. Test `show()`, `onClick()`, `offClick()` and `hide()` on `window.WebApp.BackButton`. Verify `window.WebApp.close()`. Reopen the app after switching users to obtain fresh launch data.
+6. In the [sandboxed frame](../README.md#mini-apps), check downloads, closing confirmation and both outcomes of the local `openCodeReader` prompt. Test camera permissions separately. A direct launch skips these host interactions.
 
 ## 6. Verify before handing back the bot
 

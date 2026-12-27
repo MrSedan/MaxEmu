@@ -145,6 +145,8 @@
       <form id="launch">
         <label>Локальный URL<input id="app-url" required type="url" placeholder="http://127.0.0.1:5173"></label>
         <label>Параметр запуска <small>start_param</small><input id="payload" placeholder="Необязательно"></label>
+        <label><input id="allow-camera" type="checkbox"> Разрешить запрос камеры на этот запуск</label>
+        <p>Для проверки <code>openCodeReader</code> введите тестовый код или нажмите «Отмена». Камера для этого не нужна.</p>
         <p>Для локальной разработки подключите этот скрипт перед кодом приложения. Если используете MAX Bridge, добавьте его сразу после MAX Bridge.</p>
         <pre id="bridge-tag"></pre>
         <p>Данные подписаны тестовым токеном <code>local</code>. Адрес для кнопок <code>open_app</code> общий для всех профилей и вкладок. Выбор профиля останется в этой вкладке.</p>

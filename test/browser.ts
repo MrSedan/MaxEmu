@@ -1,15 +1,40 @@
 import assert from 'node:assert/strict';
 import { Database } from 'bun:sqlite';
-import { chromium } from 'playwright-core';
+import { chromium, type Locator } from 'playwright-core';
 import { createEmulator } from '../server';
 import type { Message } from '../protocol';
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+});
 const db = new Database(':memory:');
 let server = createEmulator(0, db);
 const app = Bun.serve({
   hostname: '127.0.0.1', port: 0,
-  fetch: () => new Response('<title>Local Mini App</title>', { headers: { 'content-type': 'text/html' } }),
+  fetch: () => new Response(`
+    <script src="${server.url.origin}/max-web-app.js"></script>
+    <a download="meeting.ics" href="data:text/calendar,BEGIN:VCALENDAR%0AEND:VCALENDAR">Save</a>
+    <button id="scan">Scan</button><button id="camera">Camera</button>
+    <button id="enable" onclick="WebApp.enableClosingConfirmation()">Confirm</button>
+    <button id="close" onclick="WebApp.close()">Close</button>
+    <output id="result">ready</output>
+    <script>
+      WebApp.ready();
+      WebApp.BackButton.show();
+      WebApp.BackButton.onClick(() => result.value = 'back');
+      scan.onclick = async () => {
+        try { result.value = (await WebApp.openCodeReader(false)).value; }
+        catch (error) { result.value = error.name; }
+      };
+      camera.onclick = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          result.value = stream.getVideoTracks()[0].readyState;
+          stream.getTracks().forEach(track => track.stop());
+        } catch (error) { result.value = error.name; }
+      };
+    </script>`, { headers: { 'content-type': 'text/html' } }),
 });
 const context = await browser.newContext();
 context.setDefaultTimeout(5000);
@@ -23,6 +48,16 @@ async function reply(user: number, text: string) {
   return (await response.json() as { message: Message }).message.body.mid;
 }
 
+async function answerDialog(action: Locator, answer?: string) {
+  const prompt = page.waitForEvent('dialog');
+  const click = action.click();
+  const dialog = await prompt;
+  if (answer === undefined) await dialog.dismiss();
+  else await dialog.accept(answer);
+  await click;
+  return dialog.message();
+}
+
 async function warnings() {
   await page.locator('#storage', { hasText: 'В памяти' }).waitFor();
   await page.locator('#start').click();
@@ -31,12 +66,7 @@ async function warnings() {
   await page.locator('#confirm-clear').click();
   await page.locator('#webhook').click();
   await page.locator('#url').fill('http://127.0.0.1/hook');
-  const prompt = page.waitForEvent('dialog');
-  const subscribe = page.locator('#subscribe button').click();
-  const dialog = await prompt;
-  assert.match(dialog.message(), /очередь/i);
-  await dialog.dismiss();
-  await subscribe;
+  assert.match(await answerDialog(page.locator('#subscribe button')), /очередь/i);
   assert.equal(await page.locator('#webhook').getAttribute('aria-pressed'), 'false');
   const response = await fetch(new URL('/updates?marker=0&timeout=0', server.url));
   assert.equal((await response.json() as { updates: unknown[] }).updates.length, 1);
@@ -128,12 +158,66 @@ async function sharedUrl() {
   await second.close();
 }
 
+async function miniApp() {
+  await page.locator('#open-app').click();
+  const iframe = page.locator('#mini iframe');
+  const frame = page.frameLocator('#mini iframe');
+  const result = (hasText: string) => frame.locator('#result', { hasText }).waitFor();
+  await result('ready');
+  await page.evaluate(() => {
+    const app = document.querySelector('iframe')!;
+    const data = JSON.stringify({ type: 'WebAppClose' });
+    dispatchEvent(new MessageEvent('message', { data, source: window, origin: new URL(app.src).origin }));
+    dispatchEvent(new MessageEvent('message', { data, source: app.contentWindow, origin: location.origin }));
+  });
+  assert.ok(await iframe.isVisible());
+  const output = await frame.locator('#result').evaluate((el, host) => {
+    const data = 'WebAppBackButtonPressed';
+    dispatchEvent(new MessageEvent('message', { data, source: window, origin: host }));
+    dispatchEvent(new MessageEvent('message', { data, source: parent, origin: location.origin }));
+    return el.textContent;
+  }, server.url.origin);
+  assert.equal(output, 'ready');
+  await page.locator('#back').click();
+  await result('back');
+  await frame.locator('#camera').click();
+  await result('NotAllowedError');
+  const sandbox = (await iframe.getAttribute('sandbox'))!;
+  assert.match(sandbox, /allow-downloads/);
+  assert.doesNotMatch(sandbox, /allow-top-navigation|allow-modals/);
+  const pending = page.waitForEvent('download');
+  await frame.locator('a').click();
+  const download = await pending;
+  assert.equal(download.suggestedFilename(), 'meeting.ics');
+  assert.equal(await Bun.file(await download.path()).text(), 'BEGIN:VCALENDAR\nEND:VCALENDAR');
+  await answerDialog(frame.locator('#scan'));
+  await result('AbortError');
+  await answerDialog(frame.locator('#scan'), 'TEST:123');
+  await result('TEST:123');
+  await frame.locator('#enable').click();
+  assert.match(await answerDialog(page.locator('#exit')), /Закрыть/);
+  assert.ok(await iframe.isVisible());
+  await answerDialog(frame.locator('#close'), '');
+  await iframe.waitFor({ state: 'detached' });
+  await page.locator('#app-config').click();
+  await page.locator('#allow-camera').check();
+  await page.locator('#launch button').click();
+  await frame.locator('#camera').click();
+  await result('live');
+  await page.locator('#exit').click();
+  await page.locator('#open-app').click();
+  await frame.locator('#camera').click();
+  await result('NotAllowedError');
+  await page.locator('#exit').click();
+}
+
 try {
   await page.goto(server.url.href);
   await page.locator('#status.online').waitFor();
   await warnings();
   await reading();
   await sharedUrl();
+  await miniApp();
 } finally {
   await browser.close();
   await app.stop(true);

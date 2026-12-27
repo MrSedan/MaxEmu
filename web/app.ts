@@ -290,35 +290,39 @@ el('subscribe').onsubmit = async event => {
 const mini = el('mini') as HTMLDialogElement;
 const frame = document.createElement('iframe');
 frame.title = 'Мини-приложение';
-frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups');
+frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups', 'allow-downloads');
 const appUrl = el('app-url') as HTMLInputElement;
+const camera = el('allow-camera') as HTMLInputElement;
 const payload = el('payload') as HTMLInputElement;
 let sharedUrl = '';
 let confirmClose = false;
 el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
 el('open-app').onclick = () => openApp('');
-el('app-config').onclick = () => {
+appUrl.oninput = () => { camera.checked = false; };
+el('app-config').onclick = () => configureApp('');
+
+function configureApp(start: string) {
+  camera.checked = false;
   appUrl.value = sharedUrl;
-  payload.value = '';
+  payload.value = start;
   show('app-settings');
-};
+}
 
 function updateAppUrl(url: string) {
-  if (!dialog.open || el('app-settings').hidden || appUrl.value === sharedUrl) appUrl.value = url;
+  if (!dialog.open || el('app-settings').hidden || appUrl.value === sharedUrl) {
+    if (appUrl.value !== url) camera.checked = false;
+    appUrl.value = url;
+  }
   sharedUrl = url;
 }
 
 async function openApp(start: string, selectedUrl?: string) {
   const app_url = selectedUrl ?? sharedUrl;
-  if (!app_url) {
-    appUrl.value = '';
-    payload.value = start;
-    show('app-settings');
-    return;
-  }
+  if (!app_url) return configureApp(start);
   try {
     const url = miniAppUrl(app_url, new URL(location.href));
     if (!url) throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
+    const allowCamera = selectedUrl && camera.checked;
     const selected = profile;
     const params = new URLSearchParams({ user_id: String(selected.user.user_id), startapp: start });
     const response = await fetch('/ui/launch?' + params);
@@ -331,6 +335,7 @@ async function openApp(start: string, selectedUrl?: string) {
     confirmClose = false;
     el('back').hidden = true;
     el('mini-title').textContent = 'Мини-приложение · ' + profile.user.first_name;
+    frame.allow = allowCamera ? "camera 'src'" : "camera 'none'";
     frame.src = url.href;
     mini.append(frame);
     mini.showModal();
@@ -358,6 +363,12 @@ window.addEventListener('message', event => {
     case 'WebAppReady': frame.focus(); break;
     case 'WebAppSetupBackButton': el('back').hidden = !action.isVisible; break;
     case 'WebAppSetupClosingBehavior': confirmClose = !!action.needConfirmation; break;
-    case 'WebAppClose': mini.close(); break;
+    case 'WebAppOpenCodeReader': {
+      if (typeof action.id !== 'string') return;
+      const value = prompt('Тестовый сканер MAX. Введите содержимое QR-кода или нажмите «Отмена».');
+      frame.contentWindow?.postMessage({ type: 'WebAppCodeReaderResult', id: action.id, value }, event.origin);
+      break;
+    }
+    case 'WebAppClose': mini.requestClose(); break;
   }
 });
