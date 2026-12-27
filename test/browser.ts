@@ -77,6 +77,7 @@ async function warnings() {
   page.once('dialog', dialog => dialog.accept());
   await page.locator('#subscribe button').click();
   await page.locator('#webhook[aria-pressed=true]').click();
+  assert.match(await answerDialog(page.locator('#subscribe button')), /очередь/i);
   await page.locator('#subscriptions button').click();
   await page.locator('#disconnect').waitFor();
   await page.locator('#confirm').click();

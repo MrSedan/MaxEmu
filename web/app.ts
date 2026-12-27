@@ -301,7 +301,7 @@ el('confirm').onclick = async () => {
 };
 el('subscribe').onsubmit = async event => {
   event.preventDefault();
-  if (!subscriptions.length && !confirm('Подключить Webhook? Очередь Long Polling будет удалена без возможности восстановления.')) return;
+  if (!confirm('Подключить Webhook? Очередь Long Polling будет удалена без возможности восстановления.')) return;
   const url = el('url') as HTMLInputElement;
   const secret = el('secret') as HTMLInputElement;
   if (await send('/subscriptions', { url: url.value, secret: secret.value || undefined })) {
