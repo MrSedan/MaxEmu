@@ -1,4 +1,4 @@
-import { profiles, historyLimit, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
+import { profiles, historyLimit, miniAppUrl, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
 const dialog = el('dialog') as HTMLDialogElement;
@@ -196,8 +196,9 @@ stream.onmessage = event => {
     profile = profiles.find(p => p.user.user_id === userId) ?? profiles[0];
     selector.value = String(profile.user.user_id);
     sessionStorage.setItem('user-id', selector.value);
-    appUrl.value = change.settings.app_url ?? localStorage.getItem('mini-url') ?? '';
+    updateAppUrl(change.settings.app_url ?? localStorage.getItem('mini-url') ?? '');
   }
+  if (change.app_url) updateAppUrl(change.app_url);
   if (change.items || change.append || change.edit || change.remove || change.clear) renderChat(change);
   if (change.subscriptions) configure(change.subscriptions);
   if (change.notification && change.chatId === profile.chatId) toast(change.notification);
@@ -292,31 +293,39 @@ frame.title = 'Мини-приложение';
 frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups');
 const appUrl = el('app-url') as HTMLInputElement;
 const payload = el('payload') as HTMLInputElement;
+let sharedUrl = '';
 let confirmClose = false;
 el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
 el('open-app').onclick = () => openApp('');
 el('app-config').onclick = () => {
+  appUrl.value = sharedUrl;
   payload.value = '';
   show('app-settings');
 };
 
-async function openApp(start: string) {
-  if (!appUrl.value) {
+function updateAppUrl(url: string) {
+  if (!dialog.open || el('app-settings').hidden || appUrl.value === sharedUrl) appUrl.value = url;
+  sharedUrl = url;
+}
+
+async function openApp(start: string, selectedUrl?: string) {
+  const app_url = selectedUrl ?? sharedUrl;
+  if (!app_url) {
+    appUrl.value = '';
     payload.value = start;
     show('app-settings');
     return;
   }
   try {
-    const url = new URL(appUrl.value);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-      !['http:', 'https:'].includes(url.protocol) || url.origin === location.origin) {
-      throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
-    }
-    const params = new URLSearchParams({ user_id: String(profile.user.user_id), startapp: start });
+    const url = miniAppUrl(app_url, new URL(location.href));
+    if (!url) throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
+    const selected = profile;
+    const params = new URLSearchParams({ user_id: String(selected.user.user_id), startapp: start });
     const response = await fetch('/ui/launch?' + params);
     if (!response.ok) throw new Error('Ошибка запуска');
     url.hash = new URLSearchParams(await response.json() as Record<string, string>).toString();
-    if (!await send('/ui/settings', { app_url: appUrl.value })) return;
+    if ((selectedUrl || localStorage.getItem('mini-url')) && !await send('/ui/settings', { app_url })) return;
+    if (selected !== profile) return;
     localStorage.removeItem('mini-url');
     dialog.close();
     confirmClose = false;
@@ -333,7 +342,7 @@ async function openApp(start: string) {
 
 el('launch').onsubmit = event => {
   event.preventDefault();
-  openApp(payload.value);
+  openApp(payload.value, appUrl.value);
 };
 el('back').onclick = () => frame.contentWindow?.postMessage('WebAppBackButtonPressed', new URL(frame.src).origin);
 mini.onclose = () => frame.remove();

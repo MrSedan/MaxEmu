@@ -125,6 +125,20 @@ test('bad URLs, secret, target, text, button and JSON are rejected', async () =>
   }
 });
 
+test('the shared Mini App URL must use a separate loopback HTTP origin', async () => {
+  for (const app_url of [
+    server.url.href, 'http://localhost:' + server.port, 'https://example.org/', 'file:///tmp/app',
+    'http://user:pass@127.0.0.1/', 'javascript:alert(1)',
+  ]) {
+    expect((await request('/ui/settings', 'POST', { app_url })).status).toBe(400);
+  }
+  const response = await fetch(new URL('/ui/settings', server.url), {
+    method: 'POST', headers: { origin: 'http://localhost' },
+    body: JSON.stringify({ app_url: 'http://127.0.0.1/' }),
+  });
+  expect(response.status).toBe(403);
+});
+
 test('one waiting poll blocks other polls and subscriptions, abort releases it', async () => {
   const abort = new AbortController();
   const waiting = fetch(new URL('/updates?timeout=10', server.url), { signal: abort.signal }).catch(() => null);

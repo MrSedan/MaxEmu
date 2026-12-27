@@ -7,6 +7,10 @@ import type { Message } from '../protocol';
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const db = new Database(':memory:');
 let server = createEmulator(0, db);
+const app = Bun.serve({
+  hostname: '127.0.0.1', port: 0,
+  fetch: () => new Response('<title>Local Mini App</title>', { headers: { 'content-type': 'text/html' } }),
+});
 const context = await browser.newContext();
 context.setDefaultTimeout(5000);
 const page = await context.newPage();
@@ -97,13 +101,42 @@ async function reading() {
   await second.close();
 }
 
+async function sharedUrl() {
+  const second = await context.newPage();
+  await second.goto(server.url.href);
+  await second.locator('#storage', { hasText: 'В памяти' }).waitFor();
+  await second.locator('#user').selectOption('102');
+  await second.locator('#app-config').click();
+  await page.locator('#app-config').click();
+  await page.locator('#app-url').fill(app.url.href);
+  await page.locator('#launch button').click();
+  await page.locator('#mini iframe').waitFor();
+  await second.waitForFunction(url => document.querySelector<HTMLInputElement>('#app-url')!.value === url, app.url.href);
+  assert.equal(await page.locator('#user').inputValue(), '101');
+  assert.equal(await second.locator('#user').inputValue(), '102');
+  await page.locator('#exit').click();
+  await second.locator('#app-url').fill(app.url.href + 'draft');
+  await page.locator('#app-config').click();
+  await page.locator('#app-url').fill(app.url.href + 'shared');
+  await page.locator('#launch button').click();
+  await page.locator('#mini iframe').waitFor();
+  assert.equal(await second.locator('#app-url').inputValue(), app.url.href + 'draft');
+  await second.locator('#close').click();
+  await second.locator('#app-config').click();
+  assert.equal(await second.locator('#app-url').inputValue(), app.url.href + 'shared');
+  await page.locator('#exit').click();
+  await second.close();
+}
+
 try {
   await page.goto(server.url.href);
   await page.locator('#status.online').waitFor();
   await warnings();
   await reading();
+  await sharedUrl();
 } finally {
   await browser.close();
+  await app.stop(true);
   await server.stop(true);
   db.close();
 }

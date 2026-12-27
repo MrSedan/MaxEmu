@@ -7,6 +7,14 @@ export type Profile = typeof profiles[number];
 type User = Profile['user'];
 export const bot = { user_id: 9001, first_name: 'Тестовый бот', name: 'Тестовый бот', username: 'local_bot', is_bot: true };
 
+export function miniAppUrl(value: string, emulator: URL) {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+    ['http:', 'https:'].includes(url.protocol) && url.origin !== emulator.origin &&
+    url.port !== emulator.port && !url.username && !url.password ? url : null;
+}
+
 export type Button = { text: string } & (
   { type: 'callback'; payload: string } | { type: 'link'; url: string } |
   { type: 'open_app'; payload?: string; web_app?: string; contact_id?: number }
@@ -48,6 +56,7 @@ export type Change = Partial<View> & {
   edit?: Message;
   remove?: { chatId: number; mid: string; prepend?: ChatItem };
   clear?: number;
+  app_url?: string;
   notification?: string;
   chatId?: number;
   event?: LogEntry;

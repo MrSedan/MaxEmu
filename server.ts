@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import index from './web/index.html';
 import { createChat } from './chat';
 import { check, createDelivery } from './delivery';
-import { bot, profiles, type Change, type LogEntry, type View } from './protocol';
+import { bot, miniAppUrl, profiles, type Change, type LogEntry, type View } from './protocol';
 import { launchParams } from './launch';
 
 const bridge = await Bun.build({
@@ -86,9 +86,12 @@ export function createEmulator(port: number, db = new Database(':memory:')) {
         return launchParams(profile(query), query.get('startapp'));
       case 'POST /ui/settings': {
         const { app_url } = await readBody(request);
-        check(app_url === undefined || (typeof app_url === 'string' && URL.canParse(app_url)), 'Invalid app_url');
+        check(app_url === undefined || (typeof app_url === 'string' && miniAppUrl(app_url, new URL(request.url))),
+          'Invalid app_url');
+        const changed = app_url !== undefined && app_url !== settings.get()!.app_url;
         db.run('UPDATE settings SET user_id = ?, app_url = COALESCE(?, app_url)',
           [profile(query).user.user_id, app_url ?? null]);
+        if (changed) broadcast({ app_url });
         break;
       }
       case 'DELETE /ui/events':

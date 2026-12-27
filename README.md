@@ -50,7 +50,7 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 | Мария | 102 | 1002 |
 | Иван | 103 | 1003 |
 
-Profiles have separate dialog histories. Each tab keeps its own selection. New sessions start with the last saved user. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
+Each tab keeps its own profile selection. New sessions start with the last saved user. **Use fictitious data.** Every tab receives all test dialogs and the shared event log. Anyone with access to the emulator can act as any profile. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
 
 The chat shows the last 100 items per dialog. Older messages stay in SQLite and remain available by ID. `GET /ui/events` sends a snapshot on every connection, then `append`, `edit`, `remove` and `clear` changes. Removing a visible item can bring an earlier one back into view. Tabs reading older messages keep their place while the item remains visible. Scroll to the bottom to follow new replies.
 
@@ -100,7 +100,7 @@ curl -s -X DELETE -G http://127.0.0.1:8081/subscriptions \
 3. If you already load [MAX Bridge](https://dev.max.ru/docs/webapps/bridge), put the development script immediately after it. The [official script](https://st.max.ru/js/max-web-app.js) filters incoming frame messages by origin. The local script forwards Back presses from this emulator. Remove the development script from production.
 4. Choose **Мини-приложение** in the chat header. Enter your local URL and optional `start_param`. Click **Открыть**. Switch users and reopen to test another identity.
 
-The emulator saves one Mini App URL for the local bot when you launch the app. An [open_app button](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard) opens that URL with its `payload` as `start_param`. The emulator does not resolve other bots from `web_app` or `contact_id`.
+The emulator saves one Mini App URL for the local bot when you launch the app. Open tabs receive URL changes immediately and keep their selected profile. An [open_app button](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard) opens that URL with its `payload` as `start_param`. The emulator does not resolve other bots from `web_app` or `contact_id`.
 
 ```sh
 curl -s 'http://127.0.0.1:8081/messages?user_id=102' \

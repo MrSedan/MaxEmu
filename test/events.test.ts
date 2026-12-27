@@ -72,3 +72,17 @@ test('each dialog keeps 100 recent items in view without deleting earlier messag
   const reconnect = await events();
   expect((await reconnect()).items?.slice(1)).toEqual(messages.slice(0, -1));
 });
+
+test('a saved Mini App URL reaches every tab without changing its user', async () => {
+  const first = await events();
+  const second = await events();
+  await first();
+  await second();
+  await request('/ui/settings?user_id=102', 'POST', {});
+  const app_url = 'http://localhost/shop?test=1';
+  await request('/ui/settings?user_id=103', 'POST', { app_url });
+  expect(await first()).toEqual({ app_url });
+  expect(await second()).toEqual({ app_url });
+  const reconnect = await events();
+  expect((await reconnect()).settings).toEqual({ user_id: 103, app_url });
+});
