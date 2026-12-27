@@ -64,7 +64,7 @@ iframe { display: block; border: 0; width: 100%; height: min(680px, 80dvh) }
 .history {
   display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 24px;
   background: radial-gradient(ellipse 195px 190px at center, #ebeeff 15%, transparent), url('./pattern.svg') center, linear-gradient(145deg,#e7f2ff 0%,#eeecff 68%,#e6e9ff 100%);
-  overflow: auto; overscroll-behavior: contain;
+  overflow: auto; overscroll-behavior: contain; overflow-anchor: none;
 }
 #welcome, #empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center }
 #welcome { padding-bottom: 12px }

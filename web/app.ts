@@ -1,4 +1,4 @@
-import { profiles, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
+import { profiles, historyLimit, type Change, type ChatItem, type LogEntry, type Subscription } from '../protocol';
 
 const el = (id: string) => document.getElementById(id)!;
 const dialog = el('dialog') as HTMLDialogElement;
@@ -7,8 +7,9 @@ const composer = el('composer') as HTMLFormElement;
 const menu = el('menu');
 const notify = el('toast');
 const selector = el('user') as HTMLSelectElement;
+const history = el('history');
+const threads = new Map(profiles.map(({ chatId }) => [chatId, el('messages').cloneNode() as HTMLElement]));
 let profile = profiles[0];
-let items: ChatItem[] = [];
 let toastTimer: number;
 
 function toast(message: string) {
@@ -53,6 +54,7 @@ function time(timestamp: number, seconds = false) {
 
 function renderItem(item: ChatItem) {
   const bubble = document.createElement('div');
+  bubble.dataset.key = 'started' in item ? String(item.started) : item.body.mid;
   if ('started' in item) {
     bubble.className = 'notice';
     bubble.textContent = 'Отправлено событие bot_started';
@@ -119,13 +121,48 @@ function configure(list: Subscription[]) {
   }));
 }
 
-function renderChat() {
-  const history = items.filter(item =>
-    ('started' in item ? item.chat_id : item.recipient.chat_id) === profile.chatId);
-  el('welcome').hidden = history.length > 0;
-  (el('clear-chat') as HTMLButtonElement).disabled = !history.length;
-  el('messages').replaceChildren(...history.map(renderItem));
-  el('history').scrollTop = el('history').scrollHeight;
+function chatId(item: ChatItem) {
+  return 'started' in item ? item.chat_id : item.recipient.chat_id;
+}
+
+function renderChat(change?: Change) {
+  const id = change?.append ? chatId(change.append)
+    : change?.edit?.recipient.chat_id ?? change?.remove?.chatId ?? change?.clear ?? profile.chatId;
+  const thread = threads.get(id)!;
+  const byKey = (key: string) => thread.querySelector(`[data-key="${CSS.escape(key)}"]`);
+  const visible = id === profile.chatId;
+  const atEnd = visible && (thread !== el('messages') || history.scrollHeight - history.clientHeight - history.scrollTop <= 2);
+  const top = visible && !atEnd ? history.getBoundingClientRect().top : 0;
+  const anchor = visible && !atEnd ? [...thread.children].find(node =>
+    node.getAttribute('data-key') !== change?.remove?.mid && node.getBoundingClientRect().bottom > top) : null;
+  const before = anchor?.getBoundingClientRect().top;
+
+  if (change?.items) {
+    for (const list of threads.values()) list.replaceChildren();
+    for (const item of change.items) threads.get(chatId(item))!.append(renderItem(item));
+  } else if (change?.append) {
+    thread.append(renderItem(change.append));
+    if (thread.childElementCount > historyLimit) thread.firstElementChild!.remove();
+  } else if (change?.edit) {
+    byKey(change.edit.body.mid)?.replaceWith(renderItem(change.edit));
+  } else if (change?.remove) {
+    const node = byKey(change.remove.mid);
+    if (!node) return;
+    node.remove();
+    if (change.remove.prepend) thread.prepend(renderItem(change.remove.prepend));
+  } else if (change?.clear) {
+    thread.replaceChildren();
+  }
+
+  if (!visible) return;
+  if (el('messages') !== thread) el('messages').replaceWith(thread);
+  el('welcome').hidden = !!thread.childElementCount;
+  (el('clear-chat') as HTMLButtonElement).disabled = !thread.childElementCount;
+  if (atEnd) history.scrollTop = history.scrollHeight;
+  else if (anchor && before !== undefined) {
+    const after = byKey(anchor.getAttribute('data-key')!);
+    if (after) history.scrollTop += after.getBoundingClientRect().top - before;
+  }
   el('id').textContent = String(profile.chatId);
   el('target').textContent = 'POST /messages?chat_id=' + profile.chatId;
 }
@@ -161,12 +198,10 @@ stream.onmessage = event => {
     sessionStorage.setItem('user-id', selector.value);
     appUrl.value = change.settings.app_url ?? localStorage.getItem('mini-url') ?? '';
   }
-  if (change.items) {
-    items = change.items;
-    renderChat();
-  }
+  if (change.items || change.append || change.edit || change.remove || change.clear) renderChat(change);
   if (change.subscriptions) configure(change.subscriptions);
   if (change.notification && change.chatId === profile.chatId) toast(change.notification);
+  if (!change.events && !change.event) return;
   const events = el('events');
   if (change.events) events.replaceChildren(...change.events.map(renderEvent));
   if (change.event) events.prepend(renderEvent(change.event));

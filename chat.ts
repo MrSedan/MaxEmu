@@ -1,6 +1,8 @@
 import type { Database } from 'bun:sqlite';
 import { check } from './delivery';
-import { bot, profiles, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
+import { bot, profiles, historyLimit, type Profile, type ChatItem, type Message, type Update, type Change } from './protocol';
+
+const dialogId = "COALESCE(json_extract(data, '$.chat_id'), json_extract(data, '$.recipient.chat_id'))";
 
 function content({ text = null, attachments = [] }: Record<string, unknown>) {
   check(text === null || (typeof text === 'string' && text.length <= 4000), 'Invalid message text');
@@ -29,20 +31,25 @@ function content({ text = null, attachments = [] }: Record<string, unknown>) {
 export function createChat(db: Database, publish: (update: Update) => void, broadcast: (change: Change) => void) {
   db.run(`
     CREATE TABLE IF NOT EXISTS chat_items (id INTEGER PRIMARY KEY, mid TEXT UNIQUE, data TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS chat_history ON chat_items (${dialogId}, id);
     CREATE TABLE IF NOT EXISTS callbacks (id TEXT PRIMARY KEY, mid TEXT NOT NULL REFERENCES chat_items(mid) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS message_sequence (seq INTEGER PRIMARY KEY);
     INSERT INTO message_sequence SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM message_sequence);
   `);
-  const rows = db.query<{ data: string }, []>('SELECT data FROM chat_items ORDER BY id');
-  const loadItems = (): ChatItem[] => rows.all().map(row => JSON.parse(row.data));
-  let items = loadItems();
+  const rows = db.query<{ id: number; data: string }, [number, number, number]>(
+    `SELECT id, data FROM chat_items WHERE ${dialogId} = ? ORDER BY id DESC LIMIT ? OFFSET ?`);
+  const byMid = db.query<{ data: string }, [string | null]>('SELECT data FROM chat_items WHERE mid = ?');
   const next = db.query<{ seq: number }, []>('UPDATE message_sequence SET seq = seq + 1 RETURNING seq');
+
+  function snapshot(): ChatItem[] {
+    return profiles.flatMap(({ chatId }) => rows.all(chatId, historyLimit, 0))
+      .sort((a, b) => a.id - b.id).map(row => JSON.parse(row.data));
+  }
 
   function append(item: ChatItem) {
     const mid = 'body' in item ? item.body.mid : null;
     db.run('INSERT INTO chat_items (mid, data) VALUES (?, ?)', [mid, JSON.stringify(item)]);
-    items.push(item);
-    broadcast({ items });
+    broadcast({ append: item });
   }
 
   function start({ chatId, user }: Profile) {
@@ -67,8 +74,8 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   function dialog(id: string) {
     const profile = profiles.find(({ chatId }) => String(chatId) === id);
     check(profile, 'Chat not found', 404);
-    const last = items.findLast(item =>
-      ('started' in item ? item.chat_id : item.recipient.chat_id) === profile.chatId);
+    const row = rows.get(profile.chatId, 1, 0);
+    const last: ChatItem | null = row && JSON.parse(row.data);
     return {
       chat_id: profile.chatId, type: 'dialog', status: 'active', title: null, icon: null, description: null,
       participants_count: 2, is_public: false, dialog_with_user: profile.user,
@@ -77,9 +84,9 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   }
 
   function get(mid: string | null) {
-    const item = items.find(item => 'body' in item && item.body.mid === mid);
-    check(item && 'body' in item, 'Message not found', 404);
-    return item;
+    const row = byMid.get(mid);
+    check(row, 'Message not found', 404);
+    return JSON.parse(row.data) as Message;
   }
 
   function edit(mid: string | null, data: Record<string, unknown>) {
@@ -91,22 +98,20 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
     });
     const updated = { ...message, body: { ...message.body, ...body } };
     db.run('UPDATE chat_items SET data = ? WHERE mid = ?', [JSON.stringify(updated), mid]);
-    items[items.indexOf(message)] = updated;
-    broadcast({ items });
+    broadcast({ edit: updated });
   }
 
   function remove(mid: string | null) {
     const message = get(mid);
+    const chatId = message.recipient.chat_id;
     db.run('DELETE FROM chat_items WHERE mid = ?', [mid]);
-    items.splice(items.indexOf(message), 1);
-    broadcast({ items });
+    const previous = rows.get(chatId, 1, historyLimit - 1);
+    broadcast({ remove: { chatId, mid: message.body.mid, prepend: previous ? JSON.parse(previous.data) : undefined } });
   }
 
   function clear({ chatId }: Profile) {
-    db.run(`DELETE FROM chat_items
-      WHERE COALESCE(json_extract(data, '$.chat_id'), json_extract(data, '$.recipient.chat_id')) = ?`, [chatId]);
-    items = loadItems();
-    broadcast({ items });
+    db.run(`DELETE FROM chat_items WHERE ${dialogId} = ?`, [chatId]);
+    broadcast({ clear: chatId });
   }
 
   function click({ chatId, user }: Profile, mid: string | null, payload: unknown) {
@@ -136,7 +141,7 @@ export function createChat(db: Database, publish: (update: Update) => void, broa
   }
 
   return {
-    get items() { return items; },
+    get items() { return snapshot(); },
     dialog, get, edit, remove, clear,
     start: db.transaction(start), send: db.transaction(send),
     click: db.transaction(click), answer: db.transaction(answer),

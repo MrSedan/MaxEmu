@@ -52,6 +52,8 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
 
 Profiles have separate dialog histories. Each tab keeps its own selection. New sessions start with the last saved user. Assign roles to these IDs in your own application. To use different IDs, edit `profiles` in [protocol.ts](protocol.ts) and restart. Bot ID is `9001`.
 
+The chat shows the last 100 items per dialog. Older messages stay in SQLite and remain available by ID. `GET /ui/events` sends a snapshot on every connection, then `append`, `edit`, `remove` and `clear` changes. Removing a visible item can bring an earlier one back into view. Tabs reading older messages keep their place while the item remains visible. Scroll to the bottom to follow new replies.
+
 Click **Очистить чат** in the chat header and confirm to permanently remove the selected user's messages, start events and callback IDs. Other chats, the event log, pending updates and the bot's own drafts are unaffected. The bot can still receive queued updates about the deleted messages.
 
 ## Local data
