@@ -247,6 +247,11 @@ async function miniApp() {
   await frame.locator('#camera').click();
   await result('live');
   await page.locator('#exit').click();
+  await page.route('**/ui/launch*', route => route.abort(), { times: 1 });
+  await page.locator('#open-app').click();
+  await page.locator('#app-settings').waitFor();
+  assert.equal(await page.locator('#allow-camera').isChecked(), false);
+  await page.locator('#close').click();
   await page.locator('#open-app').click();
   await frame.locator('#camera').click();
   await result('NotAllowedError');

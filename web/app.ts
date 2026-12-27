@@ -353,6 +353,7 @@ async function openApp(start: string, selectedUrl?: string) {
     const url = miniAppUrl(app_url, new URL(location.href));
     if (!url) throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
     const allowCamera = selectedUrl && camera.checked;
+    camera.checked = false;
     const selected = profile;
     const params = new URLSearchParams({ user_id: String(selected.user.user_id), startapp: start });
     const response = await fetch('/ui/launch?' + params);
@@ -374,7 +375,7 @@ async function openApp(start: string, selectedUrl?: string) {
     mini.append(frame);
     mini.showModal();
   } catch (error) {
-    if (!dialog.open) show('app-settings');
+    if (!dialog.open) configureApp(start);
     el('error').textContent = String(error);
   }
 }
