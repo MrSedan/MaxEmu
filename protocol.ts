@@ -1,9 +1,11 @@
 export const profiles = [
-  { chatId: 1001, user: { user_id: 101, first_name: 'Алексей', is_bot: false } },
-  { chatId: 1002, user: { user_id: 102, first_name: 'Мария', is_bot: false } },
-  { chatId: 1003, user: { user_id: 103, first_name: 'Иван', is_bot: false } },
-  { chatId: 1005, user: { user_id: 105, first_name: 'Сотрудник', is_bot: false } },
-];
+  'Алексей', 'Мария', 'Иван', 'Сергей Елпашев', 'Сотрудник',
+  'Ксения', 'Никита', 'Ольга', 'Артём', 'Софья', 'Павел', 'Полина', 'Роман', 'Алина', 'Максим',
+  'Анна', 'Даниил', 'Вера', 'Михаил', 'Лиза', 'Тимур', 'Дарья', 'Илья', 'Виктория', 'Егор',
+  'Надежда', 'Матвей', 'Амина', 'Андрей', 'Таисия', 'Глеб', 'Екатерина', 'Лев',
+].map((first_name, index) => ({
+  chatId: 1001 + index, user: { user_id: 101 + index, first_name, is_bot: false },
+}));
 export type Profile = typeof profiles[number];
 type User = Profile['user'];
 export const bot = { user_id: 9001, first_name: 'Тестовый бот', name: 'Тестовый бот', username: 'local_bot', is_bot: true };

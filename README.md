@@ -44,12 +44,16 @@ curl -s 'http://127.0.0.1:8081/messages?chat_id=1001' \
   -H 'Content-Type: application/json' -d '{"text":"Hello from the API"}'
 ```
 
+The chat offers 33 profiles. Each has a private dialog.
+
 | Profile | `user_id` | `chat_id` |
 | --- | ---: | ---: |
 | Алексей | 101 | 1001 |
 | Мария | 102 | 1002 |
 | Иван | 103 | 1003 |
+| Сергей Елпашев | 104 | 1004 |
 | Сотрудник | 105 | 1005 |
+| Ксения through Лев | 106–133 | 1006–1033 |
 
 On phones, the chat fills the screen. Switch profiles in the top bar and open the Mini App from the composer. The connection settings and event log remain available on desktop.
 
