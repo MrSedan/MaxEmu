@@ -134,7 +134,7 @@ Use the real chat frame for these checks.
 
 - The sandbox allows downloads. Try a calendar export and inspect the saved file. The frame and bridge check the sender window and origin on every message.
 - In the local bridge, `await WebApp.openCodeReader(false)` opens a test prompt. Enter synthetic text to receive `{ value }`. Cancel or submit an empty string for `AbortError`. This fixture uses no camera. It leaves an existing official bridge unchanged.
-- Camera access is disabled by default. To test a separate camera request, select **Разрешить запрос камеры на этот запуск** before opening the app. Only the current frame origin can request access, subject to browser permissions. Quick launches keep the camera disabled.
+- In the phone layout with a touch pointer, quick launches let the Mini App request camera access. The launch form preselects **Разрешить запрос камеры на этот запуск**. Clear it to block requests for that launch. On desktop, select it manually for each launch. Desktop quick launches block camera requests. Only the current frame origin can request access, and the browser still requires permission.
 - Call `WebApp.enableClosingConfirmation()` and try ×, Escape and `WebApp.close()`. Cancel to keep the app open. Call `WebApp.disableClosingConfirmation()` to restore immediate closing.
 
 ## Scope and checks

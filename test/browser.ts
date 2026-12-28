@@ -364,10 +364,35 @@ async function phoneChat() {
   await page.locator('#open-app').click();
   await page.frameLocator('#mini iframe').locator('#result').waitFor();
   assert.equal((await page.locator('#mini iframe').boundingBox())!.width, 390);
+  assert.equal(await page.locator('#mini iframe').getAttribute('allow'), "camera 'none'");
   await page.locator('#exit').click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.locator('#events').waitFor();
   await page.locator('#app-config').waitFor();
+}
+
+async function phoneCamera() {
+  const mobile = await browser.newPage({ hasTouch: true, isMobile: true });
+  mobile.setDefaultTimeout(5000);
+  await mobile.goto(server.url.href);
+  await mobile.locator('#status.online').waitFor();
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await mobile.setViewportSize({ width, height });
+    await mobile.locator('#open-app').click();
+    const frame = mobile.frameLocator('#mini iframe');
+    await frame.locator('#camera').click();
+    await frame.locator('#result', { hasText: 'live' }).waitFor();
+    await mobile.locator('#exit').click();
+  }
+  await mobile.route('**/ui/launch*', route => route.abort(), { times: 1 });
+  await mobile.locator('#open-app').click();
+  await mobile.locator('#app-url').fill(app.url.href);
+  assert.ok(await mobile.locator('#allow-camera').isChecked());
+  await mobile.locator('#allow-camera').uncheck();
+  await mobile.locator('#launch button').click();
+  await mobile.locator('#mini iframe').waitFor();
+  assert.equal(await mobile.locator('#mini iframe').getAttribute('allow'), "camera 'none'");
+  await mobile.close();
 }
 
 try {
@@ -382,6 +407,7 @@ try {
   await page.locator('#messages .notice', { hasText: 'bot_stopped' }).waitFor();
   await faults();
   await phoneChat();
+  await phoneCamera();
 } finally {
   await browser.close();
   await app.stop(true);

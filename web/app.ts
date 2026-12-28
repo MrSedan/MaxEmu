@@ -344,11 +344,15 @@ let sharedUrl = '';
 let confirmClose = false;
 el('bridge-tag').textContent = '<script src="' + location.origin + '/max-web-app.js"></script>';
 el('open-app').onclick = () => openApp('');
-appUrl.oninput = () => { camera.checked = false; };
+appUrl.oninput = () => { if (!phoneCamera()) camera.checked = false; };
 el('app-config').onclick = () => configureApp('');
 
+function phoneCamera() {
+  return phone.matches && matchMedia('(pointer: coarse)').matches;
+}
+
 function configureApp(start: string) {
-  camera.checked = false;
+  camera.checked = phoneCamera();
   appUrl.value = sharedUrl;
   payload.value = start;
   show('app-settings');
@@ -368,7 +372,7 @@ async function openApp(start: string, selectedUrl?: string) {
   try {
     const url = miniAppUrl(app_url, new URL(location.href));
     if (!url) throw new Error('Укажите локальный HTTP(S) адрес приложения на другом порту');
-    const allowCamera = selectedUrl && camera.checked;
+    const allowCamera = selectedUrl ? camera.checked : phoneCamera();
     camera.checked = false;
     const selected = profile;
     const params = new URLSearchParams({ user_id: String(selected.user.user_id), startapp: start });
